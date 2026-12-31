@@ -420,12 +420,18 @@ export async function renderJobs(container, params = {}) {
         {
           key: 'receivedDate',
           label: 'Received',
-          render: (job) => `
-            <div class="deadline-cell">
-              <span class="deadline-cell-date">${escapeHtml(formatDate(job.receivedDate, dateFmt))}</span>
-              ${job.receivedTime ? `<span class="text-muted" style="font-size:0.72rem;">${escapeHtml(job.receivedTime)}</span>` : ''}
-            </div>
-          `
+          render: (job) => {
+            const recvIso = job.receivedDate && job.receivedTime
+              ? `${job.receivedDate}T${job.receivedTime}:00`
+              : (job.receivedAt || null);
+            const recvTimeText = recvIso ? formatTime(recvIso, '12h') : '';
+            return `
+              <div class="deadline-cell">
+                <span class="deadline-cell-date">${escapeHtml(formatDate(job.receivedDate, dateFmt))}</span>
+                ${recvTimeText ? `<span class="text-muted" style="font-size:0.72rem;">${escapeHtml(recvTimeText)}</span>` : ''}
+              </div>
+            `;
+          }
         },
         {
           key: 'outputDate',
@@ -433,10 +439,14 @@ export async function renderJobs(container, params = {}) {
           render: (job) => {
             const outIso = job.status === 'Completed' ? (job.actualCompletedAt || job.completedAt || job.lastCompletedAt) : null;
             if (!outIso) return '<span class="text-muted" style="font-size:0.74rem;">—</span>';
+            const isOutputType = ['CTP Setup', 'Negative Setup', 'Positive Setup'].includes(job.jobType);
+            const dateStyle = isOutputType
+              ? 'font-weight:700;color:var(--success);'
+              : 'font-weight:400;color:var(--text-primary);';
             return `
               <div class="deadline-cell">
-                <span class="deadline-cell-date" style="color:var(--success);">${escapeHtml(formatDate(outIso, dateFmt))}</span>
-                <span class="text-muted" style="font-size:0.72rem;">${escapeHtml(formatTime(outIso, timeFmt))}</span>
+                <span class="deadline-cell-date" style="${dateStyle}">${escapeHtml(formatDate(outIso, dateFmt))}</span>
+                <span class="text-muted" style="font-size:0.72rem;">${escapeHtml(formatTime(outIso, '12h'))}</span>
               </div>
             `;
           }

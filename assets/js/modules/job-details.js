@@ -200,8 +200,12 @@ export async function renderJobDetails(container, params = {}) {
       <div class="details-meta-strip">
         <span class="details-meta-item">${icon('user', { size: 14 })} Assigned By: <strong>${escapeHtml(job.assignedBy || '—')}</strong></span>
         <span class="details-meta-item">${icon('tag', { size: 14 })} Source: <strong>${escapeHtml(job.source || '—')}</strong></span>
-        <span class="details-meta-item">${icon('calendar', { size: 14 })} Received: <strong>${escapeHtml(formatDate(job.receivedDate, dateFmt))}${job.receivedTime ? ` at ${escapeHtml(job.receivedTime)}` : ''}</strong></span>
-        ${job.status === 'Completed' && (job.actualCompletedAt || job.completedAt) ? `<span class="details-meta-item" style="color:var(--success);">${icon('check-circle-2', { size: 14 })} Output: <strong>${escapeHtml(formatDate(job.actualCompletedAt || job.completedAt, dateFmt))} at ${escapeHtml(formatTime(job.actualCompletedAt || job.completedAt, timeFmt))}</strong></span>` : ''}
+        <span class="details-meta-item">${icon('calendar', { size: 14 })} Received: <strong>${escapeHtml(formatDate(job.receivedDate, dateFmt))}${job.receivedTime ? ` at ${escapeHtml(formatTime(`${job.receivedDate}T${job.receivedTime}:00`, '12h'))}` : ''}</strong></span>
+        ${job.status === 'Completed' && (job.actualCompletedAt || job.completedAt) ? (() => {
+          const outIso = job.actualCompletedAt || job.completedAt;
+          const isOutputType = ['CTP Setup', 'Negative Setup', 'Positive Setup'].includes(job.jobType);
+          return `<span class="details-meta-item" style="${isOutputType ? 'color:var(--success);' : 'color:var(--text-primary);'}">${icon('check-circle-2', { size: 14 })} ${isOutputType ? 'Output' : 'Completed'}: <strong style="${isOutputType ? 'font-weight:700;' : 'font-weight:400;'}">${escapeHtml(formatDate(outIso, dateFmt))} at ${escapeHtml(formatTime(outIso, '12h'))}</strong></span>`;
+        })() : ''}
         <span class="details-meta-item">${icon('clock', { size: 14 })} Deadline: <strong>${job.deadlineDate ? `${escapeHtml(formatDate(job.deadlineDate, dateFmt))}${job.deadlineTime ? ` at ${escapeHtml(job.deadlineTime)}` : ''}` : 'No Deadline'}</strong></span>
         ${primaryWf ? `<span class="details-meta-item">${icon('git-branch', { size: 14 })} Workflow: <strong>${primaryPct}% (${escapeHtml(primaryWf.status)})</strong></span>` : ''}
       </div>
