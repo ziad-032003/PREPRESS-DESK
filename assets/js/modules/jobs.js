@@ -26,6 +26,7 @@ import {
   filterAndSortJobs,
   archiveJob,
   restoreJob,
+  changeJobStatus,
   permanentlyDeleteArchivedJob
 } from '../services/job-service.js';
 import { getJobSettings } from '../services/settings-service.js';
@@ -53,7 +54,8 @@ const viewState = {
   preset: '',
   sortBy: 'newest',
   page: 1,
-  pageSize: 12
+  pageSize: 12,
+  selectedIds: new Set()
 };
 
 function buildUniqueOptions(configuredNames, existingValues) {
@@ -259,6 +261,9 @@ export async function renderJobs(container, params = {}) {
       </div>
     </section>
 
+    <!-- Bulk Action Bar (appears when 1+ jobs selected across Active/Archived/All) -->
+    <div id="jobs-bulk-bar" class="bulk-action-bar hidden" role="region" aria-label="Bulk actions"></div>
+
     <!-- Data Table Card -->
     <section class="card jobs-table" aria-label="Jobs Table">
       <div id="jobs-table-section"></div>
@@ -309,6 +314,12 @@ export async function renderJobs(container, params = {}) {
         : allJobs;
 
     const filtered = filterAndSortJobs(scopedJobs, viewState);
+    // Keep only selected IDs that still exist in current scoped view
+    const scopedIdSet = new Set(scopedJobs.map((j) => j.id));
+    for (const sid of [...viewState.selectedIds]) {
+      if (!scopedIdSet.has(sid)) viewState.selectedIds.delete(sid);
+    }
+
     const resultCountEl = container.querySelector('#jobs-result-count');
     if (resultCountEl) {
       resultCountEl.innerHTML = `Showing <strong>${filtered.length}</strong> of <strong>${scopedJobs.length}</strong> ${viewState.tab === 'archived' ? 'archived' : viewState.tab === 'active' ? 'active' : 'total'} jobs`;
@@ -336,8 +347,19 @@ export async function renderJobs(container, params = {}) {
     if (!tableMount) return;
     tableMount.innerHTML = '';
 
+    const pageStartForHeader = (Math.min(viewState.page, Math.max(1, Math.ceil(filtered.length / viewState.pageSize))) - 1) * viewState.pageSize;
+    const headerSlice = filtered.slice(pageStartForHeader, pageStartForHeader + viewState.pageSize);
+    const allVisibleSelected = headerSlice.length > 0 && headerSlice.every((j) => viewState.selectedIds.has(j.id));
+
     const tableEl = createDataTable({
       columns: [
+        {
+          key: 'select',
+          label: '',
+          className: 'bulk-select-cell',
+          headerHtml: `<input type="checkbox" id="jobs-select-all" class="bulk-checkbox" ${allVisibleSelected ? 'checked' : ''} aria-label="Select all visible jobs" title="Select all jobs on this page">`,
+          render: (job) => `<input type="checkbox" class="bulk-checkbox" data-job-select="${escapeHtml(job.id)}" ${viewState.selectedIds.has(job.id) ? 'checked' : ''} aria-label="Select ${escapeHtml(job.jobId)}">`
+        },
         {
           key: 'jobId',
           label: 'Job ID',
@@ -515,15 +537,176 @@ export async function renderJobs(container, params = {}) {
       }
     });
 
-    // Apply overdue row highlighting
+    // Apply overdue & selected row highlighting
     const pageStart = (Math.min(viewState.page, Math.max(1, Math.ceil(filtered.length / viewState.pageSize))) - 1) * viewState.pageSize;
     const visibleSlice = filtered.slice(pageStart, pageStart + viewState.pageSize);
     tableEl.querySelectorAll('tbody tr').forEach((tr, idx) => {
       const rowJob = visibleSlice[idx];
-      if (rowJob && getDeadlineState(rowJob).isOverdue) {
-        tr.classList.add('is-overdue-row');
-      }
+      if (!rowJob) return;
+      if (getDeadlineState(rowJob).isOverdue) tr.classList.add('is-overdue-row');
+      if (viewState.selectedIds.has(rowJob.id)) tr.classList.add('is-selected-row');
     });
+
+    // Multi-select bulk action bar renderer
+    const bulkBarEl = container.querySelector('#jobs-bulk-bar');
+    const selectAllCb = tableEl.querySelector('#jobs-select-all');
+    const syncSelectAllState = () => {
+      if (!selectAllCb) return;
+      const visSelected = visibleSlice.filter((j) => viewState.selectedIds.has(j.id)).length;
+      selectAllCb.checked = visibleSlice.length > 0 && visSelected === visibleSlice.length;
+      selectAllCb.indeterminate = visSelected > 0 && visSelected < visibleSlice.length;
+    };
+
+    const renderBulkBar = () => {
+      syncSelectAllState();
+      if (!bulkBarEl) return;
+      const selectedJobs = scopedJobs.filter((j) => viewState.selectedIds.has(j.id));
+      if (selectedJobs.length === 0) {
+        bulkBarEl.classList.add('hidden');
+        bulkBarEl.innerHTML = '';
+        return;
+      }
+      const selActiveCount = selectedJobs.filter((j) => !j.isArchived).length;
+      const selArchivedCount = selectedJobs.filter((j) => j.isArchived).length;
+      const allFilteredSelected = filtered.length > 0 && filtered.every((j) => viewState.selectedIds.has(j.id));
+
+      bulkBarEl.classList.remove('hidden');
+      bulkBarEl.innerHTML = `
+        <div class="bulk-bar-left">
+          <span class="badge badge-primary"><strong>${selectedJobs.length}</strong> selected</span>
+          ${!allFilteredSelected && filtered.length > visibleSlice.length ? `<button type="button" class="btn btn-ghost btn-sm" id="bulk-select-all-filtered">Select all ${filtered.length} filtered</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm" id="bulk-clear-btn">Clear selection</button>
+        </div>
+        <div class="bulk-bar-actions">
+          <select id="bulk-status-select" class="filter-select" style="height:32px;min-width:145px;" aria-label="Change status for selected jobs">
+            <option value="">Set status…</option>
+            ${JOB_STATUSES.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="bulk-status-apply">Apply Status</button>
+          ${selActiveCount > 0 ? `<button type="button" class="btn btn-secondary btn-sm" id="bulk-archive-btn">${icon('archive', { size: 13 })} Archive (${selActiveCount})</button>` : ''}
+          ${selArchivedCount > 0 ? `<button type="button" class="btn btn-primary btn-sm" id="bulk-restore-btn">${icon('archive-restore', { size: 13 })} Restore (${selArchivedCount})</button>` : ''}
+          ${selArchivedCount > 0 ? `<button type="button" class="btn btn-danger btn-sm" id="bulk-delete-btn">${icon('trash-2', { size: 13 })} Delete Permanently (${selArchivedCount})</button>` : ''}
+        </div>
+      `;
+
+      bulkBarEl.querySelector('#bulk-select-all-filtered')?.addEventListener('click', () => {
+        for (const j of filtered) viewState.selectedIds.add(j.id);
+        reloadAndRenderTable(false);
+      });
+      bulkBarEl.querySelector('#bulk-clear-btn')?.addEventListener('click', () => {
+        viewState.selectedIds.clear();
+        reloadAndRenderTable(false);
+      });
+      bulkBarEl.querySelector('#bulk-status-apply')?.addEventListener('click', async () => {
+        const nextStatus = bulkBarEl.querySelector('#bulk-status-select')?.value;
+        if (!nextStatus) {
+          showToast({ message: 'Select a status first.', type: 'warning' });
+          return;
+        }
+        const ok = await confirmDialog({
+          title: `Set ${selectedJobs.length} job(s) to "${nextStatus}"?`,
+          message: `Jobs blocked by mandatory workflow rules will be skipped safely.`,
+          confirmLabel: 'Apply Status',
+          variant: nextStatus === 'Cancelled' ? 'danger' : 'primary'
+        });
+        if (!ok) return;
+        let done = 0;
+        let skipped = 0;
+        for (const j of selectedJobs) {
+          if (j.status === nextStatus) continue;
+          try {
+            await changeJobStatus(j.id, nextStatus, 'Bulk status update');
+            done += 1;
+          } catch {
+            skipped += 1;
+          }
+        }
+        viewState.selectedIds.clear();
+        showToast({
+          message: `Updated ${done} job(s) to "${nextStatus}"${skipped > 0 ? ` (${skipped} skipped due to workflow rules)` : ''}.`,
+          type: skipped > 0 ? 'warning' : 'success'
+        });
+        await reloadAndRenderTable(true);
+      });
+      bulkBarEl.querySelector('#bulk-archive-btn')?.addEventListener('click', async () => {
+        const targets = selectedJobs.filter((j) => !j.isArchived);
+        if (targets.length === 0) return;
+        const ok = await confirmDialog({
+          title: `Archive ${targets.length} Job(s)?`,
+          message: `Selected active jobs will be moved to Archived Jobs. All records, workflows, and images stay preserved.`,
+          confirmLabel: `Archive ${targets.length} Job(s)`,
+          variant: 'danger'
+        });
+        if (!ok) return;
+        for (const j of targets) await archiveJob(j.id);
+        viewState.selectedIds.clear();
+        showToast({ message: `Archived ${targets.length} job(s).`, type: 'success' });
+        await reloadAndRenderTable(true);
+      });
+      bulkBarEl.querySelector('#bulk-restore-btn')?.addEventListener('click', async () => {
+        const targets = selectedJobs.filter((j) => j.isArchived);
+        if (targets.length === 0) return;
+        const ok = await confirmDialog({
+          title: `Restore ${targets.length} Job(s)?`,
+          message: `Selected archived jobs will be restored to Active Jobs.`,
+          confirmLabel: `Restore ${targets.length} Job(s)`,
+          variant: 'primary'
+        });
+        if (!ok) return;
+        for (const j of targets) await restoreJob(j.id);
+        viewState.selectedIds.clear();
+        showToast({ message: `Restored ${targets.length} job(s).`, type: 'success' });
+        await reloadAndRenderTable(true);
+      });
+      bulkBarEl.querySelector('#bulk-delete-btn')?.addEventListener('click', async () => {
+        const targets = selectedJobs.filter((j) => j.isArchived);
+        if (targets.length === 0) return;
+        const ok = await confirmDialog({
+          title: `Permanently Delete ${targets.length} Archived Job(s)?`,
+          message: `This permanently deletes ${targets.length} archived job(s) and all linked workflows, time sessions, images, and rework records. Audit entries are preserved and Job IDs will never be reused. This cannot be undone.`,
+          confirmLabel: `Delete ${targets.length} Permanently`,
+          variant: 'danger'
+        });
+        if (!ok) return;
+        let deleted = 0;
+        for (const j of targets) {
+          await permanentlyDeleteArchivedJob(j.id, { reason: 'Bulk permanent delete from Archived Jobs' });
+          deleted += 1;
+        }
+        viewState.selectedIds.clear();
+        showToast({ message: `Permanently deleted ${deleted} archived job(s) (audit entries saved).`, type: 'info' });
+        await reloadAndRenderTable(true);
+      });
+    };
+
+    selectAllCb?.addEventListener('change', () => {
+      if (selectAllCb.checked) {
+        for (const j of visibleSlice) viewState.selectedIds.add(j.id);
+      } else {
+        for (const j of visibleSlice) viewState.selectedIds.delete(j.id);
+      }
+      tableEl.querySelectorAll('tbody tr').forEach((tr, idx) => {
+        const rowJob = visibleSlice[idx];
+        if (!rowJob) return;
+        const checked = viewState.selectedIds.has(rowJob.id);
+        tr.classList.toggle('is-selected-row', checked);
+        const cb = tr.querySelector('[data-job-select]');
+        if (cb) cb.checked = checked;
+      });
+      renderBulkBar();
+    });
+
+    tableEl.querySelectorAll('[data-job-select]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const jid = cb.dataset.jobSelect;
+        if (cb.checked) viewState.selectedIds.add(jid);
+        else viewState.selectedIds.delete(jid);
+        cb.closest('tr')?.classList.toggle('is-selected-row', cb.checked);
+        renderBulkBar();
+      });
+    });
+
+    renderBulkBar();
 
     // Bind thumbnail preview clicks
     tableEl.querySelectorAll('[data-preview-job-id]').forEach((thumbBtn) => {
@@ -652,6 +835,7 @@ export async function renderJobs(container, params = {}) {
     btn.addEventListener('click', () => {
       viewState.tab = btn.dataset.jobsTab;
       viewState.page = 1;
+      viewState.selectedIds.clear();
       reloadAndRenderTable(false);
     });
   });

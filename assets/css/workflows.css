@@ -628,3 +628,46 @@
   transform-origin: center center;
   transition: transform 0.12s ease;
 }
+
+/* ==========================================================================
+   Multi-Select Checkboxes & Bulk Action Bar (Active / Archived / All Jobs)
+   ========================================================================== */
+.bulk-select-cell {
+  width: 38px;
+  text-align: center !important;
+  padding-left: 10px !important;
+  padding-right: 6px !important;
+}
+
+.bulk-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+tr.is-selected-row td {
+  background: rgba(37, 99, 235, 0.06) !important;
+}
+
+.bulk-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  background: rgba(37, 99, 235, 0.06);
+}
+
+.bulk-bar-left,
+.bulk-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

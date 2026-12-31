@@ -56,8 +56,9 @@ export function createDataTable({
   const theadCells = columns.map((col) => {
     const sortable = Boolean(col.sortable && onSort);
     const arrow = col.key === sortKey ? (sortDir === 'asc' ? '▲' : '▼') : '';
+    const headerContent = col.headerHtml !== undefined ? col.headerHtml : escapeHtml(col.label);
     return `<th class="${sortable ? 'is-sortable' : ''} ${col.className || ''}" ${sortable ? `data-sort-key="${escapeHtml(col.key)}"` : ''}>
-      ${escapeHtml(col.label)}${arrow ? `<span class="sort-indicator">${arrow}</span>` : ''}
+      ${headerContent}${arrow ? `<span class="sort-indicator">${arrow}</span>` : ''}
     </th>`;
   }).join('');
 
