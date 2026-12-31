@@ -796,7 +796,7 @@ export async function renderJobWorkflowSection(container, job, { selectedWorkflo
   container.querySelector('#wf-create-linked-ctp-btn')?.addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: 'Create Linked CTP Setup Workflow?',
-      message: 'This creates an independent 17-step CTP Setup stage linked to this approved Artwork Development workflow without duplicating the job or altering Artwork history.',
+      message: 'This creates an independent 4-step CTP Setup stage linked to this approved Artwork Development workflow without duplicating the job or altering Artwork history.',
       confirmLabel: 'Create Linked CTP Stage'
     });
     if (!ok) return;

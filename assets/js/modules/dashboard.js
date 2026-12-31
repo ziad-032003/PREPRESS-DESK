@@ -496,7 +496,7 @@ export async function renderDashboard(container, { openNewJobNotice } = {}) {
             </div>
             <div class="key-value-row">
               <span class="key-value-label">Artwork Development Template</span>
-              <span class="key-value-value">10 steps (Step 9 approval gate)</span>
+              <span class="key-value-value">3 Main Steps (Step 2 approval gate)</span>
             </div>
             <div class="key-value-row">
               <span class="key-value-label">Editable Empty Categories</span>

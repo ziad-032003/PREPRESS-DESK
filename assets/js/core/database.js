@@ -140,33 +140,57 @@ export const CTP_SETUP_FOUR_STEPS = [
 ];
 
 /**
- * Exact 10-step default Artwork Development workflow per specification Section 7B.
+ * Simplified 3-Main-Step Artwork Development workflow (Template v2) with informational sub-options.
+ * Preserves Step 2 Approval Gate and Step 3 Linked CTP Setup trigger.
  */
-const ARTWORK_DEVELOPMENT_STEPS = [
-  { name: 'Receive and Inspect Reference Artwork', supportsApproval: false, supportsLinkedCtp: false },
-  { name: 'Scan Original Artwork', supportsApproval: false, supportsLinkedCtp: false },
-  { name: 'Develop Artwork Using Adobe Illustrator / Photoshop', supportsApproval: false, supportsLinkedCtp: false },
-  { name: 'Match with Reference Artwork', supportsApproval: false, supportsLinkedCtp: false },
-  { name: 'Apply Colour and Design Corrections', supportsApproval: false, supportsLinkedCtp: false },
-  { name: 'Check Text, Logos, Dimensions and Other Details', supportsApproval: false, supportsLinkedCtp: false },
-  { name: 'Save Final Artwork', supportsApproval: false, supportsLinkedCtp: false },
-  { name: 'Send for Confirmation', supportsApproval: false, supportsLinkedCtp: false },
-  { name: 'Wait for Approval', supportsApproval: true, supportsLinkedCtp: false },
-  { name: 'Prepare CTP Setup After Approval', supportsApproval: false, supportsLinkedCtp: true }
-].map((item, idx) => ({
-  stepId: `art-step-${String(idx + 1).padStart(2, '0')}`,
-  order: idx + 1,
-  name: item.name,
-  description: item.supportsApproval
-    ? 'Supports Awaiting Approval, Approve, or Reject with correction and resubmission.'
-    : item.supportsLinkedCtp
-      ? 'Allows initiating a linked CTP Setup job referencing this artwork job after approval.'
-      : '',
-  isMandatory: true,
-  isConditional: item.supportsApproval || item.supportsLinkedCtp,
-  supportsApproval: item.supportsApproval,
-  supportsLinkedCtp: item.supportsLinkedCtp
-}));
+export const ARTWORK_DEVELOPMENT_STEPS = [
+  {
+    stepId: 'art-v2-step-01',
+    order: 1,
+    name: 'Artwork Development & Preparation',
+    description: 'Receive, scan, develop artwork in Illustrator/Photoshop, match with reference, apply corrections, verify details, and save final artwork.',
+    isMandatory: true,
+    isConditional: false,
+    supportsApproval: false,
+    supportsLinkedCtp: false,
+    subOptions: [
+      'Receive and Inspect Reference Artwork',
+      'Scan Original Artwork',
+      'Develop Artwork Using Adobe Illustrator / Photoshop',
+      'Match with Reference Artwork',
+      'Apply Colour and Design Corrections',
+      'Check Text, Logos, Dimensions and Other Details',
+      'Save Final Artwork'
+    ]
+  },
+  {
+    stepId: 'art-v2-step-02',
+    order: 2,
+    name: 'Confirmation & Approval',
+    description: 'Send artwork for confirmation and record approval decision (Awaiting Approval, Approved, or Rejected).',
+    isMandatory: true,
+    isConditional: true,
+    supportsApproval: true,
+    supportsLinkedCtp: false,
+    subOptions: [
+      'Send for Confirmation',
+      'Wait for Approval'
+    ]
+  },
+  {
+    stepId: 'art-v2-step-03',
+    order: 3,
+    name: 'Prepare CTP Setup After Approval',
+    description: 'Allows initiating a linked CTP Setup workflow referencing this artwork job after approval.',
+    isMandatory: true,
+    isConditional: true,
+    supportsApproval: false,
+    supportsLinkedCtp: true,
+    subOptions: [
+      'Create linked CTP Setup stage after approval'
+    ]
+  }
+];
 
 function buildDefaultJobTypes() {
   return [
@@ -206,10 +230,10 @@ function buildDefaultTemplates(nowIso) {
       name: 'Artwork Development Workflow',
       jobTypeId: 'jt-artwork-dev',
       jobTypeName: 'Artwork Development',
-      description: '10-step artwork development workflow with approval gate (Step 9) and linked CTP setup trigger (Step 10).',
+      description: 'Simplified 3-step artwork development workflow with informational sub-options, approval gate (Step 2), and linked CTP setup trigger (Step 3).',
       isActive: true,
       isSystemDefault: true,
-      version: 1,
+      version: 2,
       steps: ARTWORK_DEVELOPMENT_STEPS,
       designerId: DEFAULT_DESIGNER_ID,
       createdBy: DEFAULT_DESIGNER_ID,
@@ -967,6 +991,22 @@ class PrepressDatabase {
               description: 'Standard 4-Main-Step prepress CTP setup workflow with informational sub-options and Final QC Checklist inside Step 04.',
               version: Math.max(Number(tpl.version || 1) + 1, 2),
               steps: CTP_SETUP_FOUR_STEPS,
+              updatedAt: nowIso,
+              updatedBy: DEFAULT_DESIGNER_ID
+            });
+            continue;
+          }
+        }
+        if (tpl.id === 'tpl-artwork-development') {
+          const isThreeStepV2 = Array.isArray(tpl.steps)
+            && tpl.steps.length === 3
+            && tpl.steps.some((s) => Array.isArray(s.subOptions) && s.subOptions.length > 0);
+          if (!isThreeStepV2) {
+            templateStore.put({
+              ...tpl,
+              description: 'Simplified 3-step artwork development workflow with informational sub-options, approval gate (Step 2), and linked CTP setup trigger (Step 3).',
+              version: Math.max(Number(tpl.version || 1) + 1, 2),
+              steps: ARTWORK_DEVELOPMENT_STEPS,
               updatedAt: nowIso,
               updatedBy: DEFAULT_DESIGNER_ID
             });
