@@ -25,7 +25,8 @@ import {
   getAllJobs,
   filterAndSortJobs,
   archiveJob,
-  restoreJob
+  restoreJob,
+  permanentlyDeleteArchivedJob
 } from '../services/job-service.js';
 import { getJobSettings } from '../services/settings-service.js';
 import { getJobImagesMap } from '../services/job-image-service.js';
@@ -483,6 +484,9 @@ export async function renderJobs(container, params = {}) {
                 <button type="button" class="action-icon-btn action-icon-btn--primary" data-row-action="restore" data-id="${escapeHtml(job.id)}" title="Restore Archived Job" aria-label="Restore job">
                   ${icon('archive-restore', { size: 15 })}
                 </button>
+                <button type="button" class="action-icon-btn action-icon-btn--danger" data-row-action="delete-permanent" data-id="${escapeHtml(job.id)}" title="Delete Permanently" aria-label="Delete job permanently">
+                  ${icon('trash-2', { size: 15 })}
+                </button>
               ` : `
                 <button type="button" class="action-icon-btn action-icon-btn--danger" data-row-action="archive" data-id="${escapeHtml(job.id)}" title="Archive Job" aria-label="Archive job">
                   ${icon('archive', { size: 15 })}
@@ -583,6 +587,21 @@ export async function renderJobs(container, params = {}) {
             await reloadAndRenderTable(true);
           } catch (err) {
             showToast({ message: err.message || 'Restore failed.', type: 'error' });
+          }
+        } else if (action === 'delete-permanent') {
+          const ok = await confirmDialog({
+            title: `Permanently Delete ${job.jobId}?`,
+            message: `This will permanently delete "${job.title}" along with its linked workflow, time sessions, images, and rework records. A deletion audit entry will be preserved and the Job ID (${job.jobId}) will never be reused. This cannot be undone.`,
+            confirmLabel: 'Delete Permanently',
+            variant: 'danger'
+          });
+          if (!ok) return;
+          try {
+            await permanentlyDeleteArchivedJob(job.id);
+            showToast({ message: `${job.jobId} permanently deleted (audit entry saved).`, type: 'info' });
+            await reloadAndRenderTable(true);
+          } catch (err) {
+            showToast({ message: err.message || 'Permanent delete failed.', type: 'error' });
           }
         }
       });

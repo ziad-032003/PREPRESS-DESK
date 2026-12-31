@@ -22,6 +22,7 @@ import {
   getJobById,
   archiveJob,
   restoreJob,
+  permanentlyDeleteArchivedJob,
   changeJobStatus
 } from '../services/job-service.js';
 import { getAttachmentsByJobId } from '../services/attachment-service.js';
@@ -170,6 +171,9 @@ export async function renderJobDetails(container, params = {}) {
           ${job.isArchived ? `
             <button type="button" class="btn btn-primary btn-sm" id="jd-restore-btn">
               ${icon('archive-restore', { size: 14 })} Restore
+            </button>
+            <button type="button" class="btn btn-danger btn-sm" id="jd-delete-perm-btn">
+              ${icon('trash-2', { size: 14 })} Delete Permanently
             </button>
           ` : `
             <button type="button" class="btn btn-danger btn-sm" id="jd-archive-btn">
@@ -649,5 +653,21 @@ export async function renderJobDetails(container, params = {}) {
     await restoreJob(job.id);
     showToast({ message: `${job.jobId} restored.`, type: 'success' });
     await renderJobDetails(container, params);
+  });
+  container.querySelector('#jd-delete-perm-btn')?.addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: `Permanently Delete ${job.jobId}?`,
+      message: `This will permanently delete "${job.title}" along with its linked workflow, time sessions, images, and rework records. A deletion audit entry will be preserved and ${job.jobId} will never be reused. This cannot be undone.`,
+      confirmLabel: 'Delete Permanently',
+      variant: 'danger'
+    });
+    if (!ok) return;
+    try {
+      await permanentlyDeleteArchivedJob(job.id);
+      showToast({ message: `${job.jobId} permanently deleted (audit entry saved).`, type: 'info' });
+      router.navigate('jobs', { filter: 'archived' });
+    } catch (err) {
+      showToast({ message: err.message || 'Permanent delete failed.', type: 'error' });
+    }
   });
 }

@@ -35,6 +35,7 @@ import {
   findOrCreateGroupInTx,
   reconcileGroupMembershipInTx
 } from './job-bag-service.js';
+import { recordDeletedAudit } from './excel-sync-service.js';
 
 const PRIORITY_RANK = Object.freeze({
   Critical: 4,
@@ -678,6 +679,129 @@ export async function restoreJob(id) {
   events.emit(APP_EVENTS.JOBS_CHANGED, { action: 'restore', job: updated });
   events.emit(APP_EVENTS.ACTIVITY_LOGGED, { jobId: updated.id });
   return updated;
+}
+
+/**
+ * Permanently delete an ARCHIVED job and its linked child records from IndexedDB.
+ * - Strictly refuses to delete active (non-archived) jobs.
+ * - Snapshots the deleted job into `deletedRecordsAudit` (synced to Excel).
+ * - Cleans up workflows, steps, time sessions, attachments, job images, rework records,
+ *   rework history, notifications, deadline history, and updates/prunes Job Bag Group.
+ * - Preserves `activityLogs` and monotonic `settings.jobIdSequences` (ID never reused).
+ * @param {string} id
+ * @param {{ reason?: string }} [options]
+ */
+export async function permanentlyDeleteArchivedJob(id, { reason = '' } = {}) {
+  const existing = await db.get(STORES.JOBS, id);
+  if (!existing) throw new Error('Job record not found.');
+  if (!existing.isArchived) {
+    throw new Error('Only archived jobs can be permanently deleted. Archive the job first.');
+  }
+
+  const designerId = state.get('activeDesigner')?.id || DEFAULT_DESIGNER_ID;
+  const nowIso = new Date().toISOString();
+
+  // Save permanent deletion audit snapshot BEFORE removing records
+  await recordDeletedAudit({
+    entityType: 'jobs',
+    recordId: existing.id,
+    jobId: existing.jobId,
+    jobBagNo: existing.jobBagNo || '',
+    operation: 'DELETE',
+    snapshot: {
+      id: existing.id,
+      jobId: existing.jobId,
+      jobBagNo: existing.jobBagNo || '',
+      title: existing.title,
+      jobType: existing.jobType,
+      assignedBy: existing.assignedBy,
+      status: existing.status,
+      priority: existing.priority,
+      receivedDate: existing.receivedDate,
+      deadlineDate: existing.deadlineDate,
+      archivedAt: existing.archivedAt,
+      createdAt: existing.createdAt
+    },
+    reason: String(reason || '').trim() || 'Permanently deleted from Archived Jobs'
+  });
+
+  const deleteByIndex = async (tx, storeName, indexName, keyVal) => {
+    const store = tx.objectStore(storeName);
+    const rows = (await db._promisify(store.index(indexName).getAll(keyVal))) || [];
+    for (const r of rows) {
+      const pk = storeName === STORES.JOB_IMAGES ? r.imageId : r.id;
+      if (pk !== undefined) store.delete(pk);
+    }
+    return rows.length;
+  };
+
+  const storesInTx = [
+    STORES.JOBS,
+    STORES.JOB_BAG_GROUPS,
+    STORES.WORKFLOW_INSTANCES,
+    STORES.WORKFLOW_STEPS,
+    STORES.TIME_SESSIONS,
+    STORES.ATTACHMENTS,
+    STORES.JOB_IMAGES,
+    STORES.REWORK_RECORDS,
+    STORES.REWORK_HISTORY,
+    STORES.NOTIFICATIONS,
+    STORES.DEADLINE_HISTORY,
+    STORES.ACTIVITY_LOGS
+  ];
+
+  await db.runTransaction(storesInTx, 'readwrite', async (tx) => {
+    // Clean linked child records
+    await deleteByIndex(tx, STORES.WORKFLOW_INSTANCES, 'jobId', id);
+    await deleteByIndex(tx, STORES.WORKFLOW_STEPS, 'jobId', id);
+    await deleteByIndex(tx, STORES.TIME_SESSIONS, 'jobId', id);
+    await deleteByIndex(tx, STORES.ATTACHMENTS, 'jobId', id);
+    await deleteByIndex(tx, STORES.JOB_IMAGES, 'jobId', id);
+    await deleteByIndex(tx, STORES.REWORK_RECORDS, 'originalJobId', id);
+    await deleteByIndex(tx, STORES.REWORK_HISTORY, 'originalJobId', id);
+    await deleteByIndex(tx, STORES.NOTIFICATIONS, 'jobId', id);
+    await deleteByIndex(tx, STORES.DEADLINE_HISTORY, 'jobId', id);
+
+    // Update or remove Job Bag Group membership
+    if (existing.groupId) {
+      const grpStore = tx.objectStore(STORES.JOB_BAG_GROUPS);
+      const grp = await db._promisify(grpStore.get(existing.groupId));
+      if (grp) {
+        const nextIds = (grp.associatedJobIds || []).filter((jid) => jid !== id);
+        if (nextIds.length === 0) {
+          grpStore.delete(grp.id);
+        } else {
+          grpStore.put({
+            ...grp,
+            associatedJobIds: nextIds,
+            totalJobs: nextIds.length,
+            updatedAt: nowIso
+          });
+        }
+      }
+    }
+
+    // Delete job record itself
+    tx.objectStore(STORES.JOBS).delete(id);
+
+    // Preserve activity log trail
+    tx.objectStore(STORES.ACTIVITY_LOGS).add(buildActivityRecord({
+      jobId: existing.id,
+      jobCode: existing.jobId,
+      jobTitle: existing.title,
+      eventType: 'Job Permanently Deleted',
+      description: `Permanently deleted archived job ${existing.jobId} ("${existing.title}") and linked child records. Job ID sequence preserved.`,
+      designerId
+    }));
+  });
+
+  events.emit(APP_EVENTS.JOBS_CHANGED, { action: 'DELETE', jobId: id });
+  events.emit(APP_EVENTS.JOB_BAGS_CHANGED, { action: 'UPDATE', groupId: existing.groupId || null });
+  events.emit(APP_EVENTS.WORKFLOW_CHANGED, { action: 'DELETE', jobId: id });
+  events.emit(APP_EVENTS.REWORK_CHANGED, { action: 'DELETE', jobId: id });
+  events.emit(APP_EVENTS.JOB_IMAGES_CHANGED, { action: 'DELETE', jobId: id });
+  events.emit(APP_EVENTS.ACTIVITY_LOGGED, { jobId: id });
+  return { deletedJobId: existing.jobId };
 }
 
 /**
