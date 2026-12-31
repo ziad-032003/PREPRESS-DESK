@@ -1,0 +1,174 @@
+/* ==========================================================================
+   PREPRESS DESK — responsive.css
+   Laptop, tablet, and mobile layout adaptations
+   ========================================================================== */
+
+@media (max-width: 1320px) {
+  .kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .quick-actions-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .quick-action-btn {
+    padding: 11px 10px;
+    gap: 8px;
+  }
+
+  .quick-action-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .quick-action-title {
+    font-size: 0.8rem;
+  }
+
+  .production-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dashboard-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1100px) {
+  .quick-actions-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-secondary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .header-brand-compact,
+  .header-divider {
+    display: none;
+  }
+
+  .search-kbd {
+    display: none;
+  }
+
+  .header-search-input {
+    padding-right: 12px;
+  }
+}
+
+@media (max-width: 960px) {
+  .sidebar {
+    transform: translateX(-100%);
+    box-shadow: var(--shadow-lg);
+  }
+
+  body.sidebar-open .sidebar {
+    transform: translateX(0);
+  }
+
+  body.sidebar-open .sidebar-backdrop {
+    display: block;
+  }
+
+  .sidebar .sidebar-close-btn {
+    display: inline-flex;
+  }
+
+  .app-main {
+    margin-left: 0;
+  }
+
+  .app-header .header-menu-btn {
+    display: inline-flex;
+  }
+
+  .header-brand-compact {
+    display: flex;
+  }
+
+  .header-datetime {
+    display: none;
+  }
+
+  .app-workspace {
+    padding: 18px 16px 32px;
+  }
+
+  .app-header {
+    padding: 0 14px;
+    gap: 10px;
+  }
+
+  .profile-meta {
+    display: none;
+  }
+
+  .profile-chip {
+    padding: 3px;
+  }
+}
+
+@media (max-width: 680px) {
+  .header-center {
+    display: none;
+  }
+
+  .kpi-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .kpi-card {
+    padding: 14px;
+  }
+
+  .kpi-value {
+    font-size: 1.55rem;
+  }
+
+  .quick-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .production-metrics,
+  .production-metrics--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chart-slots-grid,
+  .analytics-summary-row,
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .page-title {
+    font-size: 1.28rem;
+  }
+}
+
+@media (max-width: 440px) {
+  .kpi-grid,
+  .quick-actions-grid,
+  .production-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .header-app-title {
+    display: none;
+  }
+
+  .btn#quick-new-job-btn span:last-child {
+    display: none;
+  }
+
+  .btn#quick-new-job-btn {
+    padding: 0 10px;
+  }
+}
