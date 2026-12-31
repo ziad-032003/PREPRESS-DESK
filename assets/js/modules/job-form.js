@@ -381,10 +381,10 @@ export function openStatusChangeModal(job, { onSaved = null } = {}) {
           <select id="sc-status" name="status" class="form-control">${optionsHtml}</select>
         </div>
         <div id="sc-completed-wrap" class="${job.status === 'Completed' ? '' : 'hidden'} mb-4" style="padding:10px 12px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface-subtle);">
-          <div class="form-label" style="margin-bottom:6px;">Actual Completion Date &amp; Time <span class="text-muted" style="font-weight:400;">(use past date for historical jobs)</span></div>
+          <div class="form-label" style="margin-bottom:6px;">Output Date &amp; Time <span class="text-muted" style="font-weight:400;">(default: now; editable to past date)</span></div>
           <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:8px;">
-            <input id="sc-comp-date" type="date" class="form-control" value="${escapeHtml(defaultCompDate)}" aria-label="Actual completion date">
-            <input id="sc-comp-time" type="time" class="form-control" value="${escapeHtml(defaultCompTime)}" aria-label="Actual completion time">
+            <input id="sc-comp-date" type="date" class="form-control" value="${escapeHtml(defaultCompDate)}" aria-label="Output date">
+            <input id="sc-comp-time" type="time" class="form-control" value="${escapeHtml(defaultCompTime)}" aria-label="Output time">
           </div>
         </div>
         <div class="form-field">
@@ -434,6 +434,77 @@ export function openStatusChangeModal(job, { onSaved = null } = {}) {
             return;
           }
           showToast({ message: err.message || 'Status update failed.', type: 'error' });
+          saveBtn.disabled = false;
+        }
+      });
+    }
+  });
+}
+
+/**
+ * Prompt for Output Date & Time when marking a job Completed from inline dropdowns.
+ * Defaults to current local date & time, editable to any past date/time.
+ */
+export function openOutputDateModal(job, { onSaved = null, onCancel = null, note = 'Marked Completed' } = {}) {
+  const existingCompIso = job.actualCompletedAt || job.completedAt || '';
+  const defaultDate = existingCompIso ? toLocalDateKey(existingCompIso) : toLocalDateKey(new Date());
+  const defaultTime = existingCompIso ? toLocalTimeKey(existingCompIso) : toLocalTimeKey(new Date());
+
+  openModal({
+    title: `Output Date & Time — ${job.jobId}`,
+    subtitle: job.title,
+    size: 'sm',
+    content: `
+      <form id="output-date-form">
+        <p class="text-muted mb-3" style="font-size:0.82rem;">Select the Output (completion) date and time. Defaults to now — you can change it to a past date &amp; time if needed.</p>
+        <div class="form-grid mb-3" style="grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-field">
+            <label class="form-label" for="od-date">Output Date <span class="required-mark">*</span></label>
+            <input id="od-date" type="date" class="form-control" value="${escapeHtml(defaultDate)}" required>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="od-time">Output Time</label>
+            <input id="od-time" type="time" class="form-control" value="${escapeHtml(defaultTime)}">
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="od-note">Note (optional)</label>
+          <textarea id="od-note" class="form-control" rows="2" placeholder="Optional completion note…"></textarea>
+        </div>
+      </form>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-secondary" data-od-cancel>Cancel</button>
+      <button type="button" class="btn btn-primary" data-od-save style="background:var(--success);border-color:var(--success);">Save &amp; Mark Completed</button>
+    `,
+    onMount: (dialog) => {
+      dialog.querySelector('[data-od-cancel]')?.addEventListener('click', () => {
+        closeModal();
+        onCancel?.();
+      });
+      const saveBtn = dialog.querySelector('[data-od-save]');
+      saveBtn?.addEventListener('click', async () => {
+        const od = dialog.querySelector('#od-date')?.value?.trim();
+        const ot = dialog.querySelector('#od-time')?.value?.trim() || '18:00';
+        const extraNote = dialog.querySelector('#od-note')?.value?.trim() || note;
+        if (!od) {
+          showToast({ message: 'Please select an Output Date.', type: 'warning' });
+          return;
+        }
+        const parsed = new Date(`${od}T${ot}:00`);
+        const completedAtOverride = !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : null;
+        saveBtn.disabled = true;
+        try {
+          const updated = await changeJobStatus(job.id, 'Completed', extraNote, { completedAtOverride });
+          showToast({ message: `${job.jobId} marked Completed (Output: ${od} ${ot}).`, type: 'success' });
+          closeModal();
+          await onSaved?.(updated);
+        } catch (err) {
+          if (err.code === 'COMPLETION_BLOCKED') {
+            openCompletionOverrideModal(job, err.completionBlockers || [], { onSaved, onCancel, completedAtOverride });
+            return;
+          }
+          showToast({ message: err.message || 'Could not mark job completed.', type: 'error' });
           saveBtn.disabled = false;
         }
       });

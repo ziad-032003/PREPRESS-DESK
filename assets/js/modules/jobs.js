@@ -13,6 +13,7 @@ import { router } from '../core/router.js';
 import {
   escapeHtml,
   formatDate,
+  formatTime,
   getDeadlineState,
   getDaysRemainingInfo,
   getStatusBadgeClass,
@@ -108,6 +109,7 @@ export async function renderJobs(container, params = {}) {
 
   const general = state.getSetting('general', { dateFormat: 'DD MMM YYYY', timeFormat: '12h' });
   const dateFmt = general.dateFormat || 'DD MMM YYYY';
+  const timeFmt = general.timeFormat || '12h';
 
   const typeChoices = buildUniqueOptions(
     jobSettingsRes.value.jobTypes.map((jt) => jt.name),
@@ -424,6 +426,20 @@ export async function renderJobs(container, params = {}) {
               ${job.receivedTime ? `<span class="text-muted" style="font-size:0.72rem;">${escapeHtml(job.receivedTime)}</span>` : ''}
             </div>
           `
+        },
+        {
+          key: 'outputDate',
+          label: 'Output',
+          render: (job) => {
+            const outIso = job.status === 'Completed' ? (job.actualCompletedAt || job.completedAt || job.lastCompletedAt) : null;
+            if (!outIso) return '<span class="text-muted" style="font-size:0.74rem;">—</span>';
+            return `
+              <div class="deadline-cell">
+                <span class="deadline-cell-date" style="color:var(--success);">${escapeHtml(formatDate(outIso, dateFmt))}</span>
+                <span class="text-muted" style="font-size:0.72rem;">${escapeHtml(formatTime(outIso, timeFmt))}</span>
+              </div>
+            `;
+          }
         },
         {
           key: 'scheduledStart',

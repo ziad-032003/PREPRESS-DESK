@@ -31,7 +31,7 @@ import { getWorkflowsForJob } from '../services/workflow-service.js';
 import { getDeadlineHistoryForJob } from '../services/schedule-service.js';
 import { openModal, closeModal } from '../components/modal.js';
 import { toLocalDateKey, toLocalTimeKey, formatDurationHoursMinutes } from '../core/utilities.js';
-import { openJobFormModal, openReopenJobModal, openCompletionOverrideModal } from './job-form.js';
+import { openJobFormModal, openReopenJobModal, openCompletionOverrideModal, openOutputDateModal } from './job-form.js';
 import { openScheduleJobModal, openChangeDeadlineModal } from './schedule-modal.js';
 import { updateJobSchedule } from '../services/job-service.js';
 import { openAttachmentModal, renderAttachmentsList } from './attachments.js';
@@ -201,6 +201,7 @@ export async function renderJobDetails(container, params = {}) {
         <span class="details-meta-item">${icon('user', { size: 14 })} Assigned By: <strong>${escapeHtml(job.assignedBy || '—')}</strong></span>
         <span class="details-meta-item">${icon('tag', { size: 14 })} Source: <strong>${escapeHtml(job.source || '—')}</strong></span>
         <span class="details-meta-item">${icon('calendar', { size: 14 })} Received: <strong>${escapeHtml(formatDate(job.receivedDate, dateFmt))}${job.receivedTime ? ` at ${escapeHtml(job.receivedTime)}` : ''}</strong></span>
+        ${job.status === 'Completed' && (job.actualCompletedAt || job.completedAt) ? `<span class="details-meta-item" style="color:var(--success);">${icon('check-circle-2', { size: 14 })} Output: <strong>${escapeHtml(formatDate(job.actualCompletedAt || job.completedAt, dateFmt))} at ${escapeHtml(formatTime(job.actualCompletedAt || job.completedAt, timeFmt))}</strong></span>` : ''}
         <span class="details-meta-item">${icon('clock', { size: 14 })} Deadline: <strong>${job.deadlineDate ? `${escapeHtml(formatDate(job.deadlineDate, dateFmt))}${job.deadlineTime ? ` at ${escapeHtml(job.deadlineTime)}` : ''}` : 'No Deadline'}</strong></span>
         ${primaryWf ? `<span class="details-meta-item">${icon('git-branch', { size: 14 })} Workflow: <strong>${primaryPct}% (${escapeHtml(primaryWf.status)})</strong></span>` : ''}
       </div>
@@ -582,6 +583,15 @@ export async function renderJobDetails(container, params = {}) {
   statusSelect?.addEventListener('change', async () => {
     const nextStatus = statusSelect.value;
     if (nextStatus === job.status) return;
+
+    if (nextStatus === 'Completed') {
+      openOutputDateModal(job, {
+        note: 'Completed from Job Details',
+        onSaved: () => renderJobDetails(container, params),
+        onCancel: () => { statusSelect.value = job.status; }
+      });
+      return;
+    }
 
     if (nextStatus === 'Cancelled') {
       const ok = await confirmDialog({
