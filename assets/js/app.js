@@ -97,6 +97,9 @@ async function hydrateAppState() {
     || designersArr[0]
     || { id: DEFAULT_DESIGNER_ID, name: 'Prepress Designer', role: 'Lead Prepress Designer' };
 
+  const savedTheme = settingsMap.general?.value?.theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+
   state.set({
     dbReady: true,
     settings: settingsMap,

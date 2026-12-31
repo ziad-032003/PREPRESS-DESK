@@ -83,6 +83,107 @@
   --transition-normal: 220ms var(--ease);
 }
 
+/* ==========================================================================
+   Dark Mode Theme Tokens (html[data-theme="dark"])
+   ========================================================================== */
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --sidebar-bg: #070b14;
+  --sidebar-bg-elevated: #0f172a;
+  --sidebar-hover: #172033;
+  --sidebar-active: #2563eb;
+  --sidebar-border: rgba(148, 163, 184, 0.14);
+  --sidebar-text: #cbd5e1;
+  --sidebar-text-muted: #7c8da6;
+  --sidebar-text-bright: #f8fafc;
+
+  --bg-workspace: #0b1120;
+  --bg-surface: #111827;
+  --bg-surface-subtle: #172033;
+  --bg-surface-hover: #1e293b;
+  --bg-header: rgba(17, 24, 39, 0.92);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-subtle: #64748b;
+
+  --border-color: #263246;
+  --border-strong: #334155;
+
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --primary-soft: rgba(59, 130, 246, 0.16);
+  --primary-border: rgba(59, 130, 246, 0.4);
+
+  --success: #22c55e;
+  --success-hover: #16a34a;
+  --success-soft: rgba(34, 197, 94, 0.15);
+  --success-border: rgba(34, 197, 94, 0.36);
+
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --warning-border: rgba(245, 158, 11, 0.38);
+
+  --danger: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.16);
+  --danger-border: rgba(239, 68, 68, 0.38);
+
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.15);
+  --info-border: rgba(56, 189, 248, 0.38);
+
+  --purple: #a78bfa;
+  --purple-soft: rgba(139, 92, 246, 0.16);
+  --purple-border: rgba(139, 92, 246, 0.38);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.25);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6), 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] .form-control,
+html[data-theme="dark"] .filter-select,
+html[data-theme="dark"] .filter-search-input,
+html[data-theme="dark"] .filter-date-input,
+html[data-theme="dark"] .status-select-inline {
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+
+html[data-theme="dark"] .modal-dialog,
+html[data-theme="dark"] .popover,
+html[data-theme="dark"] .card {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .data-table th {
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .data-table tr:hover td {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+html[data-theme="dark"] .job-thumb img,
+html[data-theme="dark"] .job-img-frame {
+  background: #ffffff;
+}
+
+html[data-theme="dark"] .img-preview-stage {
+  background: #0f172a;
+}
+
+html[data-theme="dark"] .bulk-action-bar {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(59, 130, 246, 0.45);
+}
+
 /* Reset */
 *,
 *::before,

@@ -256,15 +256,22 @@ export async function renderSettingsPage(container) {
     <div class="info-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
       <section class="card">
         <div class="card-header">
-          <h2 class="card-title">${icon('settings', { size: 16 })} General</h2>
-          <span class="badge badge-neutral">Read-Only</span>
+          <h2 class="card-title">${icon('settings', { size: 16 })} General &amp; Theme Mode</h2>
+          <span class="badge badge-success">Live</span>
         </div>
         <div class="card-body">
+          <div class="mb-3" style="padding-bottom:12px;border-bottom:1px solid var(--border-color);">
+            <div class="form-label mb-2">Appearance (Theme Mode)</div>
+            <div class="segmented" role="group" aria-label="Theme Mode">
+              <button type="button" class="segmented-btn ${(general.theme || 'light') !== 'dark' ? 'active' : ''}" data-theme-pick="light">☀ Light Mode</button>
+              <button type="button" class="segmented-btn ${(general.theme || 'light') === 'dark' ? 'active' : ''}" data-theme-pick="dark">🌙 Dark Mode</button>
+            </div>
+          </div>
           <div class="key-value-list">
             <div class="key-value-row"><span class="key-value-label">Application Name</span><span class="key-value-value">${escapeHtml(general.appName || 'PREPRESS DESK')}</span></div>
             <div class="key-value-row"><span class="key-value-label">Date Format</span><span class="key-value-value">${escapeHtml(general.dateFormat || 'DD MMM YYYY')}</span></div>
             <div class="key-value-row"><span class="key-value-label">Time Format</span><span class="key-value-value">${escapeHtml(general.timeFormat || '12h')}</span></div>
-            <div class="key-value-row"><span class="key-value-label">Theme</span><span class="key-value-value">${escapeHtml(general.theme || 'light')}</span></div>
+            <div class="key-value-row"><span class="key-value-label">Active Theme</span><span class="key-value-value">${(general.theme || 'light') === 'dark' ? 'Dark Mode' : 'Light Mode'}</span></div>
           </div>
         </div>
       </section>
@@ -648,6 +655,33 @@ export async function renderSettingsPage(container) {
     } catch (err) {
       showToast({ message: err.message || 'Unable to save designer profile.', type: 'error' });
     }
+  });
+
+  // Wire Theme Mode (Light / Dark) toggle
+  container.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const nextTheme = btn.dataset.themePick === 'dark' ? 'dark' : 'light';
+      try {
+        document.documentElement.setAttribute('data-theme', nextTheme);
+        const curRec = await db.get(STORES.SETTINGS, 'general');
+        const nextVal = { ...(curRec?.value || {}), theme: nextTheme };
+        const updatedRec = {
+          key: 'general',
+          label: curRec?.label || 'General Settings',
+          value: nextVal,
+          updatedAt: new Date().toISOString()
+        };
+        await db.put(STORES.SETTINGS, updatedRec);
+        const allSettings = { ...(state.get('settings') || {}) };
+        allSettings.general = updatedRec;
+        state.set({ settings: allSettings });
+        events.emit(APP_EVENTS.SETTINGS_UPDATED, { key: 'general', value: nextVal });
+        showToast({ message: `Switched to ${nextTheme === 'dark' ? 'Dark Mode' : 'Light Mode'}.`, type: 'success', durationMs: 2000 });
+        await renderSettingsPage(container);
+      } catch (err) {
+        showToast({ message: err.message || 'Unable to save theme mode.', type: 'error' });
+      }
+    });
   });
 
   // Wire Job Defaults save
