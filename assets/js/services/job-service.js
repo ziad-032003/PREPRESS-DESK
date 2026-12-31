@@ -434,6 +434,12 @@ export async function updateJob(id, data) {
   const designerId = state.get('activeDesigner')?.id || DEFAULT_DESIGNER_ID;
   const nowIso = new Date().toISOString();
 
+  const nextReceivedDate = data.receivedDate || existing.receivedDate || '';
+  const nextReceivedTime = data.receivedTime !== undefined ? String(data.receivedTime || '').trim() : (existing.receivedTime || '');
+  const nextReceivedAt = nextReceivedDate
+    ? localDateTimeToIso(nextReceivedDate, nextReceivedTime || '09:00')
+    : existing.receivedAt;
+
   const updated = {
     ...existing,
     jobBagNo: cleanJobBagNo,
@@ -445,6 +451,9 @@ export async function updateJob(id, data) {
     jobTypeId: resolvedType.jobTypeId,
     customJobType: resolvedType.customJobType,
     templateId: resolvedType.templateId ?? existing.templateId,
+    receivedDate: nextReceivedDate,
+    receivedTime: nextReceivedTime,
+    receivedAt: nextReceivedAt || existing.receivedAt,
     deadlineDate,
     deadlineTime,
     deadlineAt,
@@ -532,10 +541,10 @@ export async function updateJob(id, data) {
  * @param {{ overrideIncomplete?: boolean }} [options]
  * @returns {Promise<object>}
  */
-export async function changeJobStatus(id, newStatus, note = '', { overrideIncomplete = false } = {}) {
+export async function changeJobStatus(id, newStatus, note = '', { overrideIncomplete = false, completedAtOverride = null } = {}) {
   const existing = await db.get(STORES.JOBS, id);
   if (!existing) throw new Error('Job record not found.');
-  if (existing.status === newStatus) return existing;
+  if (existing.status === newStatus && !completedAtOverride) return existing;
 
   if (newStatus === 'Completed' && !overrideIncomplete) {
     const eligibility = await checkJobCompletionEligibility(id);
@@ -549,12 +558,16 @@ export async function changeJobStatus(id, newStatus, note = '', { overrideIncomp
 
   const designerId = state.get('activeDesigner')?.id || DEFAULT_DESIGNER_ID;
   const nowIso = new Date().toISOString();
+  const effectiveCompletedIso = (newStatus === 'Completed' && completedAtOverride && !Number.isNaN(new Date(completedAtOverride).getTime()))
+    ? new Date(completedAtOverride).toISOString()
+    : nowIso;
   const prevStatus = existing.status;
 
   const historyEntry = {
     fromStatus: prevStatus,
     toStatus: newStatus,
     changedAt: nowIso,
+    completedAt: newStatus === 'Completed' ? effectiveCompletedIso : null,
     changedBy: designerId,
     note: String(note || '').trim(),
     overrideAuthorized: Boolean(newStatus === 'Completed' && overrideIncomplete)
@@ -563,9 +576,9 @@ export async function changeJobStatus(id, newStatus, note = '', { overrideIncomp
   const updated = {
     ...existing,
     status: newStatus,
-    completedAt: newStatus === 'Completed' ? nowIso : existing.completedAt,
-    actualCompletedAt: newStatus === 'Completed' ? nowIso : (existing.actualCompletedAt || null),
-    lastCompletedAt: newStatus === 'Completed' ? nowIso : existing.lastCompletedAt,
+    completedAt: newStatus === 'Completed' ? effectiveCompletedIso : existing.completedAt,
+    actualCompletedAt: newStatus === 'Completed' ? effectiveCompletedIso : (existing.actualCompletedAt || null),
+    lastCompletedAt: newStatus === 'Completed' ? effectiveCompletedIso : existing.lastCompletedAt,
     revisionNumber: Number(existing.revisionNumber || 1) + 1,
     statusHistory: [...(existing.statusHistory || []), historyEntry],
     updatedBy: designerId,
@@ -574,7 +587,7 @@ export async function changeJobStatus(id, newStatus, note = '', { overrideIncomp
 
   let completionTimingEvent = null;
   if (newStatus === 'Completed') {
-    const dlState = getDeadlineState({ ...updated, status: 'Completed', actualCompletedAt: nowIso });
+    const dlState = getDeadlineState({ ...updated, status: 'Completed', actualCompletedAt: effectiveCompletedIso });
     if (dlState.state === 'completed-on-time') completionTimingEvent = 'Job Completed On Time';
     else if (dlState.state === 'completed-late') completionTimingEvent = 'Job Completed Late';
   }

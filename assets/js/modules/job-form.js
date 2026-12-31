@@ -192,13 +192,13 @@ export async function openJobFormModal({ mode = 'create', job = null, onSaved = 
 
           <div class="form-field">
             <label class="form-label" for="jf-receivedDate">Received Date <span class="required-mark">*</span></label>
-            <input id="jf-receivedDate" name="receivedDate" type="date" class="form-control" value="${escapeHtml(initialReceivedDate)}" ${isEdit ? 'readonly' : ''}>
+            <input id="jf-receivedDate" name="receivedDate" type="date" class="form-control" value="${escapeHtml(initialReceivedDate)}">
             <span class="form-error hidden" data-error-for="receivedDate"></span>
           </div>
 
           <div class="form-field">
             <label class="form-label" for="jf-receivedTime">Received Time</label>
-            <input id="jf-receivedTime" name="receivedTime" type="time" class="form-control" value="${escapeHtml(initialReceivedTime)}" ${isEdit ? 'readonly' : ''}>
+            <input id="jf-receivedTime" name="receivedTime" type="time" class="form-control" value="${escapeHtml(initialReceivedTime)}">
             <span class="form-error hidden" data-error-for="receivedTime"></span>
           </div>
         </div>
@@ -362,6 +362,10 @@ export function openStatusChangeModal(job, { onSaved = null } = {}) {
     `<option value="${escapeHtml(s)}" ${s === job.status ? 'selected' : ''}>${escapeHtml(s)}</option>`
   )).join('');
 
+  const existingCompIso = job.actualCompletedAt || job.completedAt || '';
+  const defaultCompDate = existingCompIso ? toLocalDateKey(existingCompIso) : toLocalDateKey(new Date());
+  const defaultCompTime = existingCompIso ? toLocalTimeKey(existingCompIso) : toLocalTimeKey(new Date());
+
   openModal({
     title: `Change Status — ${job.jobId}`,
     subtitle: job.title,
@@ -376,6 +380,13 @@ export function openStatusChangeModal(job, { onSaved = null } = {}) {
           <label class="form-label" for="sc-status">New Status</label>
           <select id="sc-status" name="status" class="form-control">${optionsHtml}</select>
         </div>
+        <div id="sc-completed-wrap" class="${job.status === 'Completed' ? '' : 'hidden'} mb-4" style="padding:10px 12px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface-subtle);">
+          <div class="form-label" style="margin-bottom:6px;">Actual Completion Date &amp; Time <span class="text-muted" style="font-weight:400;">(use past date for historical jobs)</span></div>
+          <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="sc-comp-date" type="date" class="form-control" value="${escapeHtml(defaultCompDate)}" aria-label="Actual completion date">
+            <input id="sc-comp-time" type="time" class="form-control" value="${escapeHtml(defaultCompTime)}" aria-label="Actual completion time">
+          </div>
+        </div>
         <div class="form-field">
           <label class="form-label" for="sc-note">Change Note (optional)</label>
           <textarea id="sc-note" name="note" class="form-control" rows="2" placeholder="Optional reason or note for history…"></textarea>
@@ -387,24 +398,39 @@ export function openStatusChangeModal(job, { onSaved = null } = {}) {
       <button type="button" class="btn btn-primary" data-sc-save>Update Status</button>
     `,
     onMount: (dialog) => {
+      const statusSel = dialog.querySelector('#sc-status');
+      const compWrap = dialog.querySelector('#sc-completed-wrap');
+      statusSel?.addEventListener('change', () => {
+        compWrap?.classList.toggle('hidden', statusSel.value !== 'Completed');
+      });
+
       dialog.querySelector('[data-sc-cancel]')?.addEventListener('click', closeModal);
       const saveBtn = dialog.querySelector('[data-sc-save]');
       saveBtn?.addEventListener('click', async () => {
-        const nextStatus = dialog.querySelector('#sc-status').value;
+        const nextStatus = statusSel.value;
         const note = dialog.querySelector('#sc-note').value.trim();
-        if (nextStatus === job.status) {
+        let completedAtOverride = null;
+        if (nextStatus === 'Completed') {
+          const cd = dialog.querySelector('#sc-comp-date')?.value?.trim();
+          const ct = dialog.querySelector('#sc-comp-time')?.value?.trim() || '18:00';
+          if (cd) {
+            const parsed = new Date(`${cd}T${ct}:00`);
+            if (!Number.isNaN(parsed.getTime())) completedAtOverride = parsed.toISOString();
+          }
+        }
+        if (nextStatus === job.status && !completedAtOverride) {
           closeModal();
           return;
         }
         saveBtn.disabled = true;
         try {
-          const updated = await changeJobStatus(job.id, nextStatus, note);
+          const updated = await changeJobStatus(job.id, nextStatus, note, { completedAtOverride });
           showToast({ message: `${job.jobId} status updated to ${nextStatus}.`, type: 'success' });
           closeModal();
           await onSaved?.(updated);
         } catch (err) {
           if (err.code === 'COMPLETION_BLOCKED') {
-            openCompletionOverrideModal(job, err.completionBlockers || [], { onSaved });
+            openCompletionOverrideModal(job, err.completionBlockers || [], { onSaved, completedAtOverride });
             return;
           }
           showToast({ message: err.message || 'Status update failed.', type: 'error' });
@@ -418,7 +444,7 @@ export function openStatusChangeModal(job, { onSaved = null } = {}) {
 /**
  * Show an authorized override modal when completing a job with incomplete mandatory steps or pending approval.
  */
-export function openCompletionOverrideModal(job, blockers = [], { onSaved = null, onCancel = null } = {}) {
+export function openCompletionOverrideModal(job, blockers = [], { onSaved = null, onCancel = null, completedAtOverride = null } = {}) {
   const listHtml = blockers.map((b) => `<li><span class="check-bullet" style="color:var(--danger);">${icon('alert-triangle', { size: 14 })}</span>${escapeHtml(b)}</li>`).join('');
 
   openModal({
@@ -461,7 +487,7 @@ export function openCompletionOverrideModal(job, blockers = [], { onSaved = null
         }
         confirmBtn.disabled = true;
         try {
-          const updated = await changeJobStatus(job.id, 'Completed', reason, { overrideIncomplete: true });
+          const updated = await changeJobStatus(job.id, 'Completed', reason, { overrideIncomplete: true, completedAtOverride });
           showToast({ message: `${job.jobId} completed with authorized override.`, type: 'warning' });
           closeModal();
           await onSaved?.(updated);
