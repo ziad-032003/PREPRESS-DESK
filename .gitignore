@@ -1,0 +1,17 @@
+# Local Excel database mirror (contains production job data — never commit!)
+*.xlsx
+*.xls
+
+# Local JSON backups
+*BACKUP*.json
+*.backup.json
+
+# Windows helper script / OS junk
+start-prepress-desk.bat
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Logs & temp
+*.log
+*.tmp
