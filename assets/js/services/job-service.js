@@ -571,11 +571,13 @@ export async function changeJobStatus(id, newStatus, note = '', { overrideIncomp
   let nextQty = existing.workQuantity ?? null;
   if (hasQtyUpdate) {
     const rawQty = String(workQuantity ?? '').trim();
-    if (rawQty === '') nextQty = null;
+    if (rawQty === '') nextQty = newStatus === 'Completed' ? 1 : (existing.workQuantity ?? null);
     else {
       const parsedQty = Number(rawQty);
-      nextQty = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : existing.workQuantity ?? null;
+      nextQty = Number.isFinite(parsedQty) && parsedQty >= 1 ? parsedQty : 1;
     }
+  } else if (newStatus === 'Completed' && (nextQty === null || nextQty === undefined || nextQty === '')) {
+    nextQty = 1;
   }
 
   const historyEntry = {

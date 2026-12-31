@@ -388,7 +388,7 @@ export function openStatusChangeModal(job, { onSaved = null } = {}) {
           </div>
           <div class="form-field">
             <label class="form-label" for="sc-work-qty" style="font-size:0.78rem;">Enter Work Quantity</label>
-            <input id="sc-work-qty" type="number" min="0" step="1" class="form-control" placeholder="e.g., 1, 2, 4…" value="${job.workQuantity !== null && job.workQuantity !== undefined ? escapeHtml(String(job.workQuantity)) : ''}">
+            <input id="sc-work-qty" type="number" min="1" step="1" class="form-control" placeholder="1" value="${job.workQuantity !== null && job.workQuantity !== undefined && job.workQuantity !== '' ? escapeHtml(String(job.workQuantity)) : '1'}">
           </div>
         </div>
         <div class="form-field">
@@ -476,7 +476,7 @@ export function openOutputDateModal(job, { onSaved = null, onCancel = null, note
         </div>
         <div class="form-field mb-3">
           <label class="form-label" for="od-work-qty">Enter Work Quantity</label>
-          <input id="od-work-qty" type="number" min="0" step="1" class="form-control" placeholder="e.g., 1, 2, 4…" value="${job.workQuantity !== null && job.workQuantity !== undefined ? escapeHtml(String(job.workQuantity)) : ''}">
+          <input id="od-work-qty" type="number" min="1" step="1" class="form-control" placeholder="1" value="${job.workQuantity !== null && job.workQuantity !== undefined && job.workQuantity !== '' ? escapeHtml(String(job.workQuantity)) : '1'}">
         </div>
         <div class="form-field">
           <label class="form-label" for="od-note">Note (optional)</label>
