@@ -545,10 +545,11 @@ export async function updateJob(id, data) {
  * @param {{ overrideIncomplete?: boolean }} [options]
  * @returns {Promise<object>}
  */
-export async function changeJobStatus(id, newStatus, note = '', { overrideIncomplete = false, completedAtOverride = null } = {}) {
+export async function changeJobStatus(id, newStatus, note = '', { overrideIncomplete = false, completedAtOverride = null, workQuantity = undefined } = {}) {
   const existing = await db.get(STORES.JOBS, id);
   if (!existing) throw new Error('Job record not found.');
-  if (existing.status === newStatus && !completedAtOverride) return existing;
+  const hasQtyUpdate = workQuantity !== undefined;
+  if (existing.status === newStatus && !completedAtOverride && !hasQtyUpdate) return existing;
 
   if (newStatus === 'Completed' && !overrideIncomplete) {
     const eligibility = await checkJobCompletionEligibility(id);
@@ -567,11 +568,22 @@ export async function changeJobStatus(id, newStatus, note = '', { overrideIncomp
     : nowIso;
   const prevStatus = existing.status;
 
+  let nextQty = existing.workQuantity ?? null;
+  if (hasQtyUpdate) {
+    const rawQty = String(workQuantity ?? '').trim();
+    if (rawQty === '') nextQty = null;
+    else {
+      const parsedQty = Number(rawQty);
+      nextQty = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : existing.workQuantity ?? null;
+    }
+  }
+
   const historyEntry = {
     fromStatus: prevStatus,
     toStatus: newStatus,
     changedAt: nowIso,
     completedAt: newStatus === 'Completed' ? effectiveCompletedIso : null,
+    workQuantity: newStatus === 'Completed' ? nextQty : null,
     changedBy: designerId,
     note: String(note || '').trim(),
     overrideAuthorized: Boolean(newStatus === 'Completed' && overrideIncomplete)
@@ -580,6 +592,7 @@ export async function changeJobStatus(id, newStatus, note = '', { overrideIncomp
   const updated = {
     ...existing,
     status: newStatus,
+    workQuantity: nextQty,
     completedAt: newStatus === 'Completed' ? effectiveCompletedIso : existing.completedAt,
     actualCompletedAt: newStatus === 'Completed' ? effectiveCompletedIso : (existing.actualCompletedAt || null),
     lastCompletedAt: newStatus === 'Completed' ? effectiveCompletedIso : existing.lastCompletedAt,

@@ -382,9 +382,13 @@ export function openStatusChangeModal(job, { onSaved = null } = {}) {
         </div>
         <div id="sc-completed-wrap" class="${job.status === 'Completed' ? '' : 'hidden'} mb-4" style="padding:10px 12px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface-subtle);">
           <div class="form-label" style="margin-bottom:6px;">Output Date &amp; Time <span class="text-muted" style="font-weight:400;">(default: now; editable to past date)</span></div>
-          <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="form-grid mb-2" style="grid-template-columns:1fr 1fr;gap:8px;">
             <input id="sc-comp-date" type="date" class="form-control" value="${escapeHtml(defaultCompDate)}" aria-label="Output date">
             <input id="sc-comp-time" type="time" class="form-control" value="${escapeHtml(defaultCompTime)}" aria-label="Output time">
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="sc-work-qty" style="font-size:0.78rem;">Enter Work Quantity</label>
+            <input id="sc-work-qty" type="number" min="0" step="1" class="form-control" placeholder="e.g., 1, 2, 4…" value="${job.workQuantity !== null && job.workQuantity !== undefined ? escapeHtml(String(job.workQuantity)) : ''}">
           </div>
         </div>
         <div class="form-field">
@@ -410,6 +414,7 @@ export function openStatusChangeModal(job, { onSaved = null } = {}) {
         const nextStatus = statusSel.value;
         const note = dialog.querySelector('#sc-note').value.trim();
         let completedAtOverride = null;
+        let workQuantity = undefined;
         if (nextStatus === 'Completed') {
           const cd = dialog.querySelector('#sc-comp-date')?.value?.trim();
           const ct = dialog.querySelector('#sc-comp-time')?.value?.trim() || '18:00';
@@ -417,20 +422,22 @@ export function openStatusChangeModal(job, { onSaved = null } = {}) {
             const parsed = new Date(`${cd}T${ct}:00`);
             if (!Number.isNaN(parsed.getTime())) completedAtOverride = parsed.toISOString();
           }
+          const qv = dialog.querySelector('#sc-work-qty')?.value?.trim();
+          if (qv !== undefined) workQuantity = qv;
         }
-        if (nextStatus === job.status && !completedAtOverride) {
+        if (nextStatus === job.status && !completedAtOverride && workQuantity === undefined) {
           closeModal();
           return;
         }
         saveBtn.disabled = true;
         try {
-          const updated = await changeJobStatus(job.id, nextStatus, note, { completedAtOverride });
+          const updated = await changeJobStatus(job.id, nextStatus, note, { completedAtOverride, workQuantity });
           showToast({ message: `${job.jobId} status updated to ${nextStatus}.`, type: 'success' });
           closeModal();
           await onSaved?.(updated);
         } catch (err) {
           if (err.code === 'COMPLETION_BLOCKED') {
-            openCompletionOverrideModal(job, err.completionBlockers || [], { onSaved, completedAtOverride });
+            openCompletionOverrideModal(job, err.completionBlockers || [], { onSaved, completedAtOverride, workQuantity });
             return;
           }
           showToast({ message: err.message || 'Status update failed.', type: 'error' });
@@ -467,6 +474,10 @@ export function openOutputDateModal(job, { onSaved = null, onCancel = null, note
             <input id="od-time" type="time" class="form-control" value="${escapeHtml(defaultTime)}">
           </div>
         </div>
+        <div class="form-field mb-3">
+          <label class="form-label" for="od-work-qty">Enter Work Quantity</label>
+          <input id="od-work-qty" type="number" min="0" step="1" class="form-control" placeholder="e.g., 1, 2, 4…" value="${job.workQuantity !== null && job.workQuantity !== undefined ? escapeHtml(String(job.workQuantity)) : ''}">
+        </div>
         <div class="form-field">
           <label class="form-label" for="od-note">Note (optional)</label>
           <textarea id="od-note" class="form-control" rows="2" placeholder="Optional completion note…"></textarea>
@@ -486,6 +497,7 @@ export function openOutputDateModal(job, { onSaved = null, onCancel = null, note
       saveBtn?.addEventListener('click', async () => {
         const od = dialog.querySelector('#od-date')?.value?.trim();
         const ot = dialog.querySelector('#od-time')?.value?.trim() || '18:00';
+        const workQuantity = dialog.querySelector('#od-work-qty')?.value?.trim();
         const extraNote = dialog.querySelector('#od-note')?.value?.trim() || note;
         if (!od) {
           showToast({ message: 'Please select an Output Date.', type: 'warning' });
@@ -495,13 +507,13 @@ export function openOutputDateModal(job, { onSaved = null, onCancel = null, note
         const completedAtOverride = !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : null;
         saveBtn.disabled = true;
         try {
-          const updated = await changeJobStatus(job.id, 'Completed', extraNote, { completedAtOverride });
-          showToast({ message: `${job.jobId} marked Completed (Output: ${od} ${ot}).`, type: 'success' });
+          const updated = await changeJobStatus(job.id, 'Completed', extraNote, { completedAtOverride, workQuantity });
+          showToast({ message: `${job.jobId} marked Completed (Output: ${od} ${ot}${workQuantity ? `, Qty: ${workQuantity}` : ''}).`, type: 'success' });
           closeModal();
           await onSaved?.(updated);
         } catch (err) {
           if (err.code === 'COMPLETION_BLOCKED') {
-            openCompletionOverrideModal(job, err.completionBlockers || [], { onSaved, onCancel, completedAtOverride });
+            openCompletionOverrideModal(job, err.completionBlockers || [], { onSaved, onCancel, completedAtOverride, workQuantity });
             return;
           }
           showToast({ message: err.message || 'Could not mark job completed.', type: 'error' });
@@ -515,7 +527,7 @@ export function openOutputDateModal(job, { onSaved = null, onCancel = null, note
 /**
  * Show an authorized override modal when completing a job with incomplete mandatory steps or pending approval.
  */
-export function openCompletionOverrideModal(job, blockers = [], { onSaved = null, onCancel = null, completedAtOverride = null } = {}) {
+export function openCompletionOverrideModal(job, blockers = [], { onSaved = null, onCancel = null, completedAtOverride = null, workQuantity = undefined } = {}) {
   const listHtml = blockers.map((b) => `<li><span class="check-bullet" style="color:var(--danger);">${icon('alert-triangle', { size: 14 })}</span>${escapeHtml(b)}</li>`).join('');
 
   openModal({
@@ -558,7 +570,7 @@ export function openCompletionOverrideModal(job, blockers = [], { onSaved = null
         }
         confirmBtn.disabled = true;
         try {
-          const updated = await changeJobStatus(job.id, 'Completed', reason, { overrideIncomplete: true, completedAtOverride });
+          const updated = await changeJobStatus(job.id, 'Completed', reason, { overrideIncomplete: true, completedAtOverride, workQuantity });
           showToast({ message: `${job.jobId} completed with authorized override.`, type: 'warning' });
           closeModal();
           await onSaved?.(updated);

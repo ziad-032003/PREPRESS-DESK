@@ -201,6 +201,7 @@ export async function renderJobDetails(container, params = {}) {
         <span class="details-meta-item">${icon('user', { size: 14 })} Assigned By: <strong>${escapeHtml(job.assignedBy || '—')}</strong></span>
         <span class="details-meta-item">${icon('tag', { size: 14 })} Source: <strong>${escapeHtml(job.source || '—')}</strong></span>
         <span class="details-meta-item">${icon('calendar', { size: 14 })} Received: <strong>${escapeHtml(formatDate(job.receivedDate, dateFmt))}${job.receivedTime ? ` at ${escapeHtml(formatTime(`${job.receivedDate}T${job.receivedTime}:00`, '12h'))}` : ''}</strong></span>
+        ${job.workQuantity !== null && job.workQuantity !== undefined && job.workQuantity !== '' ? `<span class="details-meta-item">${icon('layers', { size: 14 })} Work Qty: <strong>${escapeHtml(String(job.workQuantity))}</strong></span>` : ''}
         ${job.status === 'Completed' && (job.actualCompletedAt || job.completedAt) ? (() => {
           const outIso = job.actualCompletedAt || job.completedAt;
           const isOutputType = ['CTP Setup', 'Negative Setup', 'Positive Setup'].includes(job.jobType);

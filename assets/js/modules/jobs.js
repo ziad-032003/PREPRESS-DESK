@@ -387,7 +387,10 @@ export async function renderJobs(container, params = {}) {
                 size: 50
               })}
               <div style="min-width:0;flex:1;">
-                <a href="#/job/${encodeURIComponent(job.id)}" class="job-title-link" title="${escapeHtml(job.title)}">${escapeHtml(job.title)}</a>
+                <div class="flex items-center gap-1" style="flex-wrap:wrap;">
+                  <a href="#/job/${encodeURIComponent(job.id)}" class="job-title-link" title="${escapeHtml(job.title)}">${escapeHtml(job.title)}</a>
+                  ${job.workQuantity !== null && job.workQuantity !== undefined && job.workQuantity !== '' ? `<span class="badge badge-neutral" style="font-size:0.65rem;font-weight:700;padding:1px 6px;" title="Work Quantity">Qty: ${escapeHtml(String(job.workQuantity))}</span>` : ''}
+                </div>
                 <div class="job-row-meta" title="${escapeHtml(job.source || '')}">${escapeHtml(job.source || '—')}</div>
                 ${job.linkedParentJobId ? `
                   <div style="margin-top:3px;">
