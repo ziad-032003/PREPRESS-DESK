@@ -36,6 +36,8 @@ import {
   recordApprovalDecision
 } from '../services/workflow-service.js';
 import { getActivitiesByJobId, logActivity } from '../services/activity-service.js';
+import { createLinkedCtpJobFromArtwork } from '../services/job-service.js';
+import { router } from '../core/router.js';
 import {
   getJobImages,
   getRequiredImageTypeForStep,
@@ -688,10 +690,14 @@ export async function renderJobWorkflowSection(container, job, { selectedWorkflo
 
         ${showLinkedCtpAction ? `
           <div class="wf-step-note wf-step-note--approval flex items-center justify-between gap-2" style="flex-wrap:wrap;">
-            <span><strong>Artwork Approved:</strong> Ready to launch an independent linked CTP Setup workflow stage referencing this artwork approval.</span>
-            ${hasLinkedCtpChild
-              ? `<button type="button" class="btn btn-secondary btn-sm" data-wf-switch="${escapeHtml(workflows.find((w) => w.instance.parentWorkflowId === instance.id).instance.id)}">${icon('link', { size: 13 })} Open Linked CTP Stage</button>`
-              : `<button type="button" class="btn btn-primary btn-sm" id="wf-create-linked-ctp-btn">${icon('link', { size: 13 })} Create Linked CTP Setup Workflow</button>`}
+            <span><strong>Artwork Approved:</strong> ${job.linkedChildJobId
+              ? `Linked CTP Setup job created: <a href="#/job/${encodeURIComponent(job.linkedChildJobId)}" class="mono" style="font-weight:700;color:var(--primary);">${escapeHtml(job.linkedChildJobCode || '')}</a>${job.linkedChildJobTitle ? ` — ${escapeHtml(job.linkedChildJobTitle)}` : ''}.`
+              : 'Ready to create a separate linked <strong>CTP Setup</strong> job (same Job Bag No., independent 4-step workflow).'}</span>
+            <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+              ${job.linkedChildJobId
+                ? `<a href="#/job/${encodeURIComponent(job.linkedChildJobId)}" class="btn btn-primary btn-sm">${icon('link', { size: 13 })} Open Linked CTP Job (${escapeHtml(job.linkedChildJobCode || 'CTP')})</a>`
+                : `<button type="button" class="btn btn-primary btn-sm" id="wf-create-linked-ctp-job-btn" data-step-id="${escapeHtml(step.id)}">${icon('plus', { size: 13 })} Open Linked CTP Setup Job</button>`}
+            </div>
           </div>
         ` : ''}
       </article>
@@ -792,7 +798,32 @@ export async function renderJobWorkflowSection(container, job, { selectedWorkflo
     });
   });
 
-  // Linked CTP Setup creation button (post-approval)
+  // Create a brand-new linked CTP Setup JOB directly from Artwork Development Step 3
+  container.querySelector('#wf-create-linked-ctp-job-btn')?.addEventListener('click', async (e) => {
+    const stepId = e.currentTarget.dataset.stepId;
+    const ok = await confirmDialog({
+      title: 'Create Linked CTP Setup Job?',
+      message: `This will open a new independent "CTP Setup" job (new Job ID, same Job Bag No. if set, 4-Step CTP workflow) linked bidirectionally with ${job.jobId} ("${job.title}").`,
+      confirmLabel: 'Create & Open CTP Job'
+    });
+    if (!ok) return;
+    try {
+      const { job: newCtp, alreadyExisted } = await createLinkedCtpJobFromArtwork(job.id);
+      if (!alreadyExisted && stepId) {
+        await completeStep(stepId).catch(() => {});
+      }
+      showToast({
+        title: alreadyExisted ? 'Linked CTP Job Found' : 'Linked CTP Setup Job Created',
+        message: `${newCtp.jobId} — ${newCtp.title}`,
+        type: 'success'
+      });
+      router.navigate(`job/${newCtp.id}`);
+    } catch (err) {
+      showToast({ message: err.message || 'Unable to create linked CTP Setup job.', type: 'error' });
+    }
+  });
+
+  // Legacy linked stage button (kept for backwards compatibility)
   container.querySelector('#wf-create-linked-ctp-btn')?.addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: 'Create Linked CTP Setup Workflow?',

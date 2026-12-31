@@ -142,7 +142,11 @@ export async function renderJobBagsPage(container, params = {}) {
                           jobTitle: j.title,
                           size: 46
                         })}
-                        <a href="#/job/${encodeURIComponent(j.id)}" style="color:inherit;text-decoration:none;min-width:0;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(j.title)}</a>
+                        <div style="min-width:0;flex:1;">
+                          <a href="#/job/${encodeURIComponent(j.id)}" style="color:inherit;text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(j.title)}</a>
+                          ${j.linkedParentJobId ? `<a href="#/job/${encodeURIComponent(j.linkedParentJobId)}" class="badge badge-info" style="font-size:0.62rem;text-decoration:none;margin-top:2px;">← Artwork: ${escapeHtml(j.linkedParentJobCode || '')}</a>` : ''}
+                          ${j.linkedChildJobId ? `<a href="#/job/${encodeURIComponent(j.linkedChildJobId)}" class="badge badge-primary" style="font-size:0.62rem;text-decoration:none;margin-top:2px;">→ CTP: ${escapeHtml(j.linkedChildJobCode || '')}</a>` : ''}
+                        </div>
                       </div>
                     </td>
                     <td>${escapeHtml(j.jobType)}</td>

@@ -387,6 +387,20 @@ export async function renderJobs(container, params = {}) {
               <div style="min-width:0;flex:1;">
                 <a href="#/job/${encodeURIComponent(job.id)}" class="job-title-link" title="${escapeHtml(job.title)}">${escapeHtml(job.title)}</a>
                 <div class="job-row-meta" title="${escapeHtml(job.source || '')}">${escapeHtml(job.source || '—')}</div>
+                ${job.linkedParentJobId ? `
+                  <div style="margin-top:3px;">
+                    <a href="#/job/${encodeURIComponent(job.linkedParentJobId)}" class="badge badge-info" style="font-size:0.63rem;text-decoration:none;max-width:100%;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;" title="Open linked Artwork job: ${escapeHtml(job.linkedParentJobCode || '')} — ${escapeHtml(job.linkedParentJobTitle || '')}">
+                      ← Artwork: ${escapeHtml(job.linkedParentJobCode || '')}${job.linkedParentJobTitle ? ` · ${escapeHtml(job.linkedParentJobTitle)}` : ''}
+                    </a>
+                  </div>
+                ` : ''}
+                ${job.linkedChildJobId ? `
+                  <div style="margin-top:3px;">
+                    <a href="#/job/${encodeURIComponent(job.linkedChildJobId)}" class="badge badge-primary" style="font-size:0.63rem;text-decoration:none;max-width:100%;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;" title="Open linked CTP job: ${escapeHtml(job.linkedChildJobCode || '')} — ${escapeHtml(job.linkedChildJobTitle || '')}">
+                      → CTP: ${escapeHtml(job.linkedChildJobCode || '')}${job.linkedChildJobTitle ? ` · ${escapeHtml(job.linkedChildJobTitle)}` : ''}
+                    </a>
+                  </div>
+                ` : ''}
               </div>
             </div>
           `

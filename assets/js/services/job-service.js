@@ -301,8 +301,12 @@ export async function createJob(data, attachmentsInput = []) {
         revisionNumber: 1,
         duplicatedFromJobId: data.duplicatedFromJobId || null,
         duplicatedFromJobCode: data.duplicatedFromJobCode || null,
-        linkedParentJobId: null,
-        linkedParentJobCode: null,
+        linkedParentJobId: data.linkedParentJobId || null,
+        linkedParentJobCode: data.linkedParentJobCode || null,
+        linkedParentJobTitle: data.linkedParentJobTitle || null,
+        linkedChildJobId: null,
+        linkedChildJobCode: null,
+        linkedChildJobTitle: null,
         statusHistory: [
           {
             fromStatus: null,
@@ -815,6 +819,82 @@ export async function permanentlyDeleteArchivedJob(id, { reason = '' } = {}) {
   events.emit(APP_EVENTS.JOB_IMAGES_CHANGED, { action: 'DELETE', jobId: id });
   events.emit(APP_EVENTS.ACTIVITY_LOGGED, { jobId: id });
   return { deletedJobId: existing.jobId };
+}
+
+/**
+ * Create a new independent CTP Setup job linked bidirectionally to an approved Artwork Development job.
+ * - Both jobs retain unique Job IDs (`PP-YYYY-XXXX`) and share the same `Job Bag No.` (if set).
+ * - Automatically initializes the 4-Step CTP Setup Workflow on the new job.
+ * - Prevents accidental duplicate linked CTP job creation.
+ */
+export async function createLinkedCtpJobFromArtwork(artworkJobId) {
+  const artworkJob = await db.get(STORES.JOBS, artworkJobId);
+  if (!artworkJob) throw new Error('Original Artwork Development job not found.');
+
+  // Return existing linked CTP job if already created
+  if (artworkJob.linkedChildJobId) {
+    const existingChild = await db.get(STORES.JOBS, artworkJob.linkedChildJobId);
+    if (existingChild) {
+      return { job: existingChild, alreadyExisted: true };
+    }
+  }
+
+  const now = new Date();
+  const receivedDate = toLocalDateKey(now);
+  const receivedTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const baseTitle = String(artworkJob.title || 'Artwork Job').trim();
+  const ctpTitle = /ctp\s*setup/i.test(baseTitle) ? baseTitle : `${baseTitle} — CTP Setup`;
+
+  const newCtpJob = await createJob({
+    jobBagNo: artworkJob.jobBagNo || '',
+    title: ctpTitle,
+    assignedBy: artworkJob.assignedBy || 'Production',
+    source: artworkJob.source || 'Direct Instruction',
+    customSource: artworkJob.customSource || '',
+    jobType: 'CTP Setup',
+    receivedDate,
+    receivedTime,
+    deadlineDate: artworkJob.deadlineDate || '',
+    deadlineTime: artworkJob.deadlineTime || '',
+    priority: artworkJob.priority || 'Normal',
+    description: `Linked CTP Setup job created from approved Artwork Development job ${artworkJob.jobId} (${artworkJob.title}).${artworkJob.description ? `\n\n${artworkJob.description}` : ''}`,
+    instructions: artworkJob.instructions || '',
+    remarks: `Auto-linked to Artwork Development job ${artworkJob.jobId}.`,
+    linkedParentJobId: artworkJob.id,
+    linkedParentJobCode: artworkJob.jobId,
+    linkedParentJobTitle: artworkJob.title
+  });
+
+  // Update parent Artwork job with bidirectional link to new CTP Setup job
+  const designerId = state.get('activeDesigner')?.id || DEFAULT_DESIGNER_ID;
+  const nowIso = new Date().toISOString();
+  const latestArt = await db.get(STORES.JOBS, artworkJobId);
+  if (latestArt) {
+    const updatedArt = {
+      ...latestArt,
+      linkedChildJobId: newCtpJob.id,
+      linkedChildJobCode: newCtpJob.jobId,
+      linkedChildJobTitle: newCtpJob.title,
+      updatedBy: designerId,
+      updatedAt: nowIso
+    };
+    await db.runTransaction([STORES.JOBS, STORES.ACTIVITY_LOGS], 'readwrite', async (tx) => {
+      tx.objectStore(STORES.JOBS).put(updatedArt);
+      tx.objectStore(STORES.ACTIVITY_LOGS).add(buildActivityRecord({
+        jobId: updatedArt.id,
+        jobCode: updatedArt.jobId,
+        jobTitle: updatedArt.title,
+        eventType: 'Linked CTP Setup Job Created',
+        description: `Created linked CTP Setup job ${newCtpJob.jobId} ("${newCtpJob.title}") from approved Artwork Development.`,
+        designerId,
+        metadata: { linkedChildJobId: newCtpJob.id, linkedChildJobCode: newCtpJob.jobId }
+      }));
+    });
+    events.emit(APP_EVENTS.JOBS_CHANGED, { action: 'UPDATE', job: updatedArt });
+    events.emit(APP_EVENTS.ACTIVITY_LOGGED, { jobId: updatedArt.id });
+  }
+
+  return { job: newCtpJob, alreadyExisted: false };
 }
 
 /**

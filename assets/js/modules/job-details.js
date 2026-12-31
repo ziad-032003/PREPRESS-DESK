@@ -144,6 +144,20 @@ export async function renderJobDetails(container, params = {}) {
             ${job.isArchived ? `<span class="badge badge-neutral">Archived</span>` : ''}
           </div>
           <h1 class="details-title">${escapeHtml(job.title)}</h1>
+          ${job.linkedParentJobId ? `
+            <p class="mt-2" style="font-size:0.8rem;">
+              <a href="#/job/${encodeURIComponent(job.linkedParentJobId)}" class="badge badge-info" style="text-decoration:none;font-size:0.75rem;padding:4px 9px;" title="Open linked Artwork Development job">
+                ${icon('link', { size: 12 })} Linked with Artwork: <strong class="mono">${escapeHtml(job.linkedParentJobCode || '')}</strong>${job.linkedParentJobTitle ? ` — ${escapeHtml(job.linkedParentJobTitle)}` : ''}
+              </a>
+            </p>
+          ` : ''}
+          ${job.linkedChildJobId ? `
+            <p class="mt-2" style="font-size:0.8rem;">
+              <a href="#/job/${encodeURIComponent(job.linkedChildJobId)}" class="badge badge-primary" style="text-decoration:none;font-size:0.75rem;padding:4px 9px;" title="Open linked CTP Setup job">
+                ${icon('link', { size: 12 })} Linked with CTP Setup: <strong class="mono">${escapeHtml(job.linkedChildJobCode || '')}</strong>${job.linkedChildJobTitle ? ` — ${escapeHtml(job.linkedChildJobTitle)}` : ''}
+              </a>
+            </p>
+          ` : ''}
           ${job.duplicatedFromJobCode ? `<p class="text-muted mt-2" style="font-size:0.78rem;">Duplicated from <span class="mono">${escapeHtml(job.duplicatedFromJobCode)}</span></p>` : ''}
         </div>
 
