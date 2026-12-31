@@ -236,8 +236,16 @@ function renderProfileChip() {
   const avatarEl = document.getElementById('profile-avatar');
   const nameEl = document.getElementById('profile-name');
   const roleEl = document.getElementById('profile-role');
-  if (avatarEl) avatarEl.textContent = getInitials(designer.name);
-  if (nameEl) nameEl.textContent = designer.name;
+  if (avatarEl) {
+    if (designer.avatarDataUrl && String(designer.avatarDataUrl).startsWith('data:image/')) {
+      avatarEl.innerHTML = `<img src="${escapeHtml(designer.avatarDataUrl)}" alt="${escapeHtml(designer.name || 'Designer')}" class="profile-avatar-img">`;
+      avatarEl.classList.add('has-photo');
+    } else {
+      avatarEl.textContent = getInitials(designer.name);
+      avatarEl.classList.remove('has-photo');
+    }
+  }
+  if (nameEl) nameEl.textContent = designer.name || 'Prepress Designer';
   if (roleEl) roleEl.textContent = designer.role || 'Local Workspace';
 }
 

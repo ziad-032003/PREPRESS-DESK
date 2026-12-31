@@ -7,8 +7,9 @@
 import { icon } from '../components/icons.js';
 import { openModal, closeModal, confirmDialog } from '../components/modal.js';
 import { showToast } from '../components/toast.js';
-import { db, STORES } from '../core/database.js';
-import { escapeHtml } from '../core/utilities.js';
+import { db, STORES, DEFAULT_DESIGNER_ID } from '../core/database.js';
+import { escapeHtml, getInitials } from '../core/utilities.js';
+import { events, APP_EVENTS } from '../core/events.js';
 import { JOB_PRIORITIES } from '../core/validation.js';
 import { state } from '../core/state.js';
 import {
@@ -134,6 +135,51 @@ export async function renderSettingsPage(container) {
         <span class="badge badge-success">Job Settings Live (Phase 2)</span>
       </div>
     </div>
+
+    <!-- Designer Profile (Header Name, Designation & Avatar) -->
+    <section class="card mb-4" aria-label="Designer Profile">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 class="card-title">${icon('user', { size: 16 })} Designer Profile</h2>
+          <p class="card-subtitle">Customize your name, designation, and profile picture shown in the top-right header. Stored safely in IndexedDB and included in JSON backups.</p>
+        </div>
+        <span class="badge badge-success">Live</span>
+      </div>
+      <div class="card-body">
+        <form id="designer-profile-form" class="profile-editor-layout">
+          <div class="profile-editor-avatar-col">
+            <div id="dp-avatar-preview" class="profile-editor-avatar">
+              ${designer.avatarDataUrl && String(designer.avatarDataUrl).startsWith('data:image/')
+                ? `<img src="${escapeHtml(designer.avatarDataUrl)}" alt="${escapeHtml(designer.name || 'Designer')}">`
+                : `<span>${escapeHtml(getInitials(designer.name || 'Prepress Designer'))}</span>`}
+            </div>
+            <div class="flex items-center gap-2" style="flex-wrap:wrap;justify-content:center;">
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                ${icon('upload', { size: 13 })} Upload Photo
+                <input id="dp-avatar-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="hidden">
+              </label>
+              <button type="button" class="btn btn-ghost btn-sm ${designer.avatarDataUrl ? '' : 'hidden'}" id="dp-avatar-remove" style="color:var(--danger);">Remove</button>
+            </div>
+            <span class="text-muted" style="font-size:0.69rem;text-align:center;">JPG, PNG or WEBP · auto-fitted square</span>
+          </div>
+          <div class="profile-editor-fields">
+            <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));">
+              <div class="form-field">
+                <label class="form-label" for="dp-name">Full Name <span class="required-mark">*</span></label>
+                <input id="dp-name" type="text" class="form-control" maxlength="80" required placeholder="e.g., Ziad Ahmed" value="${escapeHtml(designer.name || '')}">
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="dp-role">Designation / Role</label>
+                <input id="dp-role" type="text" class="form-control" maxlength="80" placeholder="e.g., Senior Prepress Designer" value="${escapeHtml(designer.role || '')}">
+              </div>
+            </div>
+            <div class="flex items-center gap-2 mt-3">
+              <button type="submit" class="btn btn-primary btn-sm" style="height:36px;">${icon('save', { size: 14 })} Save Profile</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
 
     <!-- Interactive Job Settings (Phase 2) -->
     <section class="card mb-4" aria-label="Job Defaults">
@@ -508,6 +554,99 @@ export async function renderSettingsPage(container) {
       await renderSettingsPage(container);
     } catch (err) {
       showToast({ message: err.message || 'Unable to save timer settings.', type: 'error' });
+    }
+  });
+
+  // Wire Designer Profile editor (Name, Designation & Profile Picture)
+  let pendingAvatarDataUrl = designer.avatarDataUrl || '';
+  const avatarPreviewEl = container.querySelector('#dp-avatar-preview');
+  const avatarInputEl = container.querySelector('#dp-avatar-input');
+  const avatarRemoveBtn = container.querySelector('#dp-avatar-remove');
+
+  const resizeAvatarToDataUrl = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minSide = Math.min(img.naturalWidth, img.naturalHeight);
+        const sx = Math.max(0, (img.naturalWidth - minSide) / 2);
+        const sy = Math.max(0, (img.naturalHeight - minSide) / 2);
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.88));
+      };
+      img.onerror = () => reject(new Error('Could not read the selected image.'));
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = () => reject(new Error('Failed to load image file.'));
+    reader.readAsDataURL(file);
+  });
+
+  avatarInputEl?.addEventListener('change', async () => {
+    const file = avatarInputEl.files?.[0];
+    avatarInputEl.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(String(file.type || '').toLowerCase())
+      && !/\.(jpe?g|png|webp)$/i.test(file.name || '')) {
+      showToast({ message: 'Please choose a JPG, JPEG, PNG, or WEBP image.', type: 'error' });
+      return;
+    }
+    try {
+      pendingAvatarDataUrl = await resizeAvatarToDataUrl(file);
+      if (avatarPreviewEl) {
+        avatarPreviewEl.innerHTML = `<img src="${escapeHtml(pendingAvatarDataUrl)}" alt="Preview">`;
+      }
+      avatarRemoveBtn?.classList.remove('hidden');
+      showToast({ message: 'Photo ready — click "Save Profile" to apply.', type: 'info', durationMs: 2200 });
+    } catch (err) {
+      showToast({ message: err.message || 'Unable to process image.', type: 'error' });
+    }
+  });
+
+  avatarRemoveBtn?.addEventListener('click', () => {
+    pendingAvatarDataUrl = '';
+    const typedName = container.querySelector('#dp-name')?.value?.trim() || designer.name || 'Prepress Designer';
+    if (avatarPreviewEl) {
+      avatarPreviewEl.innerHTML = `<span>${escapeHtml(getInitials(typedName))}</span>`;
+    }
+    avatarRemoveBtn.classList.add('hidden');
+  });
+
+  container.querySelector('#designer-profile-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cleanName = container.querySelector('#dp-name').value.trim();
+    const cleanRole = container.querySelector('#dp-role').value.trim() || 'Prepress Designer';
+    if (!cleanName) {
+      showToast({ message: 'Please enter your full name.', type: 'error' });
+      return;
+    }
+    try {
+      const targetId = designer.id || DEFAULT_DESIGNER_ID;
+      const existingRec = await db.get(STORES.DESIGNERS, targetId);
+      const updatedDesigner = {
+        ...(existingRec || {
+          id: targetId,
+          code: 'DES-001',
+          isDefault: true,
+          isActive: true,
+          createdAt: new Date().toISOString()
+        }),
+        name: cleanName,
+        role: cleanRole,
+        avatarDataUrl: pendingAvatarDataUrl || '',
+        updatedAt: new Date().toISOString()
+      };
+      await db.put(STORES.DESIGNERS, updatedDesigner);
+      state.set({ activeDesigner: updatedDesigner });
+      events.emit(APP_EVENTS.SETTINGS_UPDATED, { key: 'designerProfile', value: updatedDesigner });
+      showToast({ message: `Profile updated — ${cleanName} (${cleanRole}).`, type: 'success' });
+      await renderSettingsPage(container);
+    } catch (err) {
+      showToast({ message: err.message || 'Unable to save designer profile.', type: 'error' });
     }
   });
 
