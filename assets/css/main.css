@@ -244,6 +244,278 @@ html[data-theme="dark"] .cal-day:hover {
   background-color: var(--bg-surface-hover);
 }
 
+/* --- Workflow Engine, Step Cards, Approval Gates & Time Chips --- */
+html[data-theme="dark"] .wf-step-card {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .wf-step-card--progress {
+  border-left-color: #3b82f6;
+  background: rgba(59, 130, 246, 0.08);
+}
+
+html[data-theme="dark"] .wf-step-card--paused {
+  border-left-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.08);
+}
+
+html[data-theme="dark"] .wf-step-card--completed {
+  border-left-color: #22c55e;
+  background: rgba(34, 197, 94, 0.07);
+}
+
+html[data-theme="dark"] .wf-step-card--blocked {
+  border-left-color: #ef4444;
+  background: rgba(239, 68, 68, 0.09);
+}
+
+html[data-theme="dark"] .wf-step-title,
+html[data-theme="dark"] .wf-step-title span {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .wf-step-desc,
+html[data-theme="dark"] .wf-step-meta {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .wf-step-meta strong {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .wf-step-num {
+  background: var(--bg-surface-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+html[data-theme="dark"] .wf-step-card--completed .wf-step-num {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+html[data-theme="dark"] .wf-step-card--progress .wf-step-num {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+html[data-theme="dark"] .wf-step-card--paused .wf-step-num {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+html[data-theme="dark"] .wf-step-card--blocked .wf-step-num {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+html[data-theme="dark"] .wf-suboptions-box,
+html[data-theme="dark"] .wf-qc-box,
+html[data-theme="dark"] .wf-step-note {
+  background: var(--bg-surface-subtle);
+  border-color: var(--border-color);
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .wf-step-note--danger {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.38);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .wf-step-note--approval {
+  background: rgba(139, 92, 246, 0.12);
+  border-color: rgba(139, 92, 246, 0.38);
+  color: #ddd6fe;
+}
+
+html[data-theme="dark"] .approval-gate-box {
+  background: rgba(139, 92, 246, 0.09);
+  border-color: rgba(139, 92, 246, 0.35);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .wf-progress-bar {
+  background: #263246;
+}
+
+html[data-theme="dark"] .step-time-chip {
+  background: var(--bg-surface-subtle);
+  border-color: var(--border-color);
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .step-time-chip--manual {
+  background: rgba(34, 197, 94, 0.15);
+  border-color: rgba(34, 197, 94, 0.38);
+  color: #4ade80;
+}
+
+html[data-theme="dark"] .step-time-chip--running {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(59, 130, 246, 0.4);
+  color: #60a5fa;
+}
+
+html[data-theme="dark"] .step-time-chip--paused {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fbbf24;
+}
+
+html[data-theme="dark"] .job-img-card,
+html[data-theme="dark"] .job-img-card--compact {
+  background: var(--bg-surface-subtle);
+  border-color: var(--border-color);
+}
+
+/* --- Buttons & Secondary Badges in Dark Mode --- */
+html[data-theme="dark"] .btn-secondary {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+html[data-theme="dark"] .btn-secondary:hover:not(:disabled) {
+  background: #2a3a52;
+  border-color: #475569;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .btn-ghost {
+  color: #cbd5e1;
+}
+
+html[data-theme="dark"] .btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+
+html[data-theme="dark"] .badge-neutral {
+  background: #1e293b;
+  color: #cbd5e1;
+  border-color: #334155;
+}
+
+html[data-theme="dark"] .badge-purple {
+  background: rgba(139, 92, 246, 0.18);
+  color: #c4b5fd;
+  border-color: rgba(139, 92, 246, 0.38);
+}
+
+/* --- Calendar Module Dark Mode --- */
+html[data-theme="dark"] .cal-grid-header,
+html[data-theme="dark"] .cal-week-head {
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .cal-cell--other,
+html[data-theme="dark"] .cal-cell--muted {
+  background: #0d1424;
+}
+
+html[data-theme="dark"] .cal-cell--today,
+html[data-theme="dark"] .cal-today {
+  background: rgba(59, 130, 246, 0.12);
+}
+
+html[data-theme="dark"] .cal-entry--normal    { border-left-color: #94a3b8; background: #1e293b; color: #e2e8f0; }
+html[data-theme="dark"] .cal-entry--high      { border-left-color: #38bdf8; background: rgba(56, 189, 248, 0.16); color: #bae6fd; }
+html[data-theme="dark"] .cal-entry--urgent    { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.16); color: #fde68a; }
+html[data-theme="dark"] .cal-entry--critical  { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.18); color: #fecaca; }
+html[data-theme="dark"] .cal-entry--completed { border-left-color: #22c55e; background: rgba(34, 197, 94, 0.16); color: #bbf7d0; }
+html[data-theme="dark"] .cal-entry--overdue   { border-left-color: #f87171; background: rgba(220, 38, 38, 0.24); color: #fee2e2; }
+html[data-theme="dark"] .cal-entry--approval  { border-left-color: #a78bfa; background: rgba(139, 92, 246, 0.18); color: #ddd6fe; }
+
+/* --- Dashboard, KPIs, Quick Actions, Callouts & Progress --- */
+html[data-theme="dark"] .quick-action-btn:hover {
+  background: var(--bg-surface-hover);
+  border-color: var(--primary);
+}
+
+html[data-theme="dark"] .kpi-card--blue   { --kpi-bg: rgba(59, 130, 246, 0.16); --kpi-fg: #60a5fa; }
+html[data-theme="dark"] .kpi-card--cyan   { --kpi-bg: rgba(6, 182, 212, 0.16);  --kpi-fg: #22d3ee; }
+html[data-theme="dark"] .kpi-card--green  { --kpi-bg: rgba(34, 197, 94, 0.16);  --kpi-fg: #4ade80; }
+html[data-theme="dark"] .kpi-card--slate  { --kpi-bg: rgba(148, 163, 184, 0.16); --kpi-fg: #cbd5e1; }
+html[data-theme="dark"] .kpi-card--orange { --kpi-bg: rgba(245, 158, 11, 0.16); --kpi-fg: #fbbf24; }
+html[data-theme="dark"] .kpi-card--purple { --kpi-bg: rgba(139, 92, 246, 0.16); --kpi-fg: #c4b5fd; }
+html[data-theme="dark"] .kpi-card--red    { --kpi-bg: rgba(239, 68, 68, 0.16);  --kpi-fg: #f87171; }
+html[data-theme="dark"] .kpi-card--teal   { --kpi-bg: rgba(20, 184, 166, 0.16); --kpi-fg: #2dd4bf; }
+
+html[data-theme="dark"] .callout--primary,
+html[data-theme="dark"] .callout--info {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: #dbeafe;
+}
+
+html[data-theme="dark"] .callout--warning {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fef3c7;
+}
+
+html[data-theme="dark"] .callout--danger {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fee2e2;
+}
+
+html[data-theme="dark"] .list-item,
+html[data-theme="dark"] .config-item-row,
+html[data-theme="dark"] .prod-stat,
+html[data-theme="dark"] .wf-mini-stat,
+html[data-theme="dark"] .bk-stat-card,
+html[data-theme="dark"] .bk-export-tile {
+  background: var(--bg-surface-subtle);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .list-item:hover {
+  background: var(--bg-surface-hover);
+}
+
+html[data-theme="dark"] .segmented {
+  background: #0f172a;
+  border-color: var(--border-color);
+}
+
+html[data-theme="dark"] .segmented-btn {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .segmented-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .view-tab {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .view-tab.active {
+  color: var(--primary);
+  background: rgba(59, 130, 246, 0.12);
+}
+
+html[data-theme="dark"] code {
+  background: rgba(148, 163, 184, 0.14);
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .readonly-id-input {
+  background: #0f172a !important;
+  color: #93c5fd !important;
+}
+
 html[data-theme="dark"] .job-thumb img,
 html[data-theme="dark"] .job-img-frame {
   background: #ffffff;
